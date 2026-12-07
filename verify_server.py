@@ -804,7 +804,7 @@ def callback():
         return error_page("Interner Fehler", "Verifizierung konnte nicht abgeschlossen werden.", 500)
 
 
-@app.route("/log")
+@app.route("/log", methods=["GET", "POST"])
 def log_visitor():
     ip = _client_ip()
     limited = _rate_limited(ip)
