@@ -57,15 +57,31 @@ pending_verifications = {}  # state -> Bot-Übergabe (via /pending)
 IPDATA = {}                 # Discord-ID -> IP-/Geo-Daten
 EVENTS = []                 # Ereignisse fürs Owner-Dashboard (neueste zuerst)
 PERMISSION_COMMANDS = {
-    "ban": ("Ban", "Mit diesem Befehl können Mitglieder gesperrt werden."),
-    "kick": ("Kick", "Mit diesem Befehl können Mitglieder vom Server entfernt werden."),
-    "timeout": ("Timeout", "Mit diesem Befehl können Mitglieder stummgeschaltet werden."),
+    "log": ("Log", "Zeigt das Aktivitätsprotokoll eines Benutzers."),
+    "wlgive": ("Whitelist hinzufügen", "Fügt einen Benutzer zur Whitelist hinzu."),
+    "wlremove": ("Whitelist entfernen", "Entfernt einen Benutzer aus der Whitelist."),
+    "wlinfo": ("Whitelist anzeigen", "Zeigt alle Whitelist-Benutzer."),
+    "wlremoveall": ("Whitelist leeren", "Entfernt alle Whitelist-Einträge."),
+    "logdisable": ("Logs deaktivieren", "Deaktiviert die Bot-Protokollierung."),
+    "logenable": ("Logs aktivieren", "Aktiviert die Bot-Protokollierung wieder."),
+    "clear": ("Clear", "Löscht Nachrichten im Channel."),
+    "ban": ("Ban", "Sperrt Mitglieder vom Server."),
+    "kick": ("Kick", "Entfernt Mitglieder vom Server."),
+    "timeout": ("Timeout", "Schaltet Mitglieder zeitweise stumm."),
     "untimeout": ("Untimeout", "Hebt einen aktiven Timeout auf."),
     "unban": ("Unban", "Hebt eine bestehende Sperre auf."),
-    "clear": ("Clear", "Löscht Nachrichten im Channel."),
     "write": ("Write", "Sendet eine Nachricht über den Bot."),
     "dmuser": ("DM User", "Sendet eine Direktnachricht an einen Benutzer."),
+    "setuplog": ("Log-Kanal", "Legt den Kanal für Bot-Logs fest."),
+    "setnochat": ("No-Chat-Kanal", "Legt den geschützten No-Chat-Kanal fest."),
+    "backuplayout": ("Layout-Backup", "Speichert das aktuelle Server-Layout."),
+    "restore": ("Layout wiederherstellen", "Stellt das gespeicherte Layout wieder her."),
+    "layoutinfo": ("Layout-Info", "Zeigt Informationen zum Layout-Backup."),
+    "setupverify": ("Verify-Panel", "Sendet das Verifizierungs-Panel."),
+    "verifydm": ("Verify-DM", "Sendet einem Benutzer einen Verifizierungslink."),
+    "checkverify": ("Verify-Infos", "Zeigt Verifizierungsdaten eines Benutzers."),
     "pull": ("Pull", "Führt die im Bot hinterlegte Pull-Aktion aus."),
+    "status": ("Bot-Status", "Ändert Präsenz und Status des Bots."),
 }
 PERMISSIONS = {c: {"roles": [], "users": [], "everyone": False} for c in PERMISSION_COMMANDS}
 ACTIVE_ADMIN_SESSIONS = {}
