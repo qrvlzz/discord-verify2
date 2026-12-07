@@ -332,6 +332,168 @@ label{display:block;margin:14px 0 7px;font-weight:700;font-size:.86em;color:var(
 .perm-toggle input{width:auto!important;max-width:none;margin:0;accent-color:var(--green)}
 .perm-note{font-size:.78rem;color:var(--muted);line-height:1.6}
 @media(max-width:720px){.perm-grid{grid-template-columns:1fr}}
+
+/* ------------------------- FESTIVE WINTER REDESIGN ---------------------- */
+:root{
+ --bg:#080d0b;--panel:rgba(15,27,22,.92);--panel2:rgba(24,38,30,.9);
+ --text:#f7f3e8;--muted:#b9c4b8;--line:rgba(218,184,111,.23);
+ --red:#d93443;--red2:#ff6975;--cyan:#d7e8d6;--violet:#b8d5b5;
+ --green:#77d69b;--gold:#e7bd69;
+}
+html{scroll-behavior:smooth;scroll-padding-top:100px}
+body{
+ padding:18px clamp(14px,3vw,42px);
+ background:
+  radial-gradient(ellipse at 82% 18%,rgba(139,35,43,.22),transparent 35%),
+  radial-gradient(ellipse at 12% 65%,rgba(28,92,55,.24),transparent 37%),
+  linear-gradient(145deg,#070b09 0%,#101a14 48%,#080d0b 100%);
+}
+body:before{
+ opacity:.1;
+ background-image:radial-gradient(rgba(242,211,145,.65) .7px,transparent .7px);
+ background-size:34px 34px;
+ mask-image:linear-gradient(to bottom,black,transparent 82%);
+}
+.wrap{width:min(1280px,100%);margin:28px auto 72px}
+.site-top{width:min(1360px,100%);margin:0 auto;position:relative;z-index:5}
+.garland{
+ height:35px;display:flex;align-items:flex-start;justify-content:space-around;
+ position:relative;padding:0 2.5%;overflow:hidden;
+}
+.garland:before{
+ content:"";position:absolute;left:1%;right:1%;top:-19px;height:40px;
+ border:2px solid rgba(198,180,139,.55);border-color:rgba(198,180,139,.55) transparent transparent;
+ border-radius:50%;
+}
+.bulb{position:relative;z-index:1;display:block;width:9px;height:12px;margin-top:8px;
+ border-radius:50% 50% 45% 45%;background:#df4d4d;
+ box-shadow:0 0 7px 2px currentColor;animation:bulbGlow 2.2s ease-in-out infinite alternate}
+.bulb:before{content:"";position:absolute;top:-3px;left:3px;width:3px;height:4px;background:#a89c83}
+.bulb-0{color:#ff6666;background:#e4474c}
+.bulb-1{color:#f6d477;background:#f2ca65;animation-delay:.45s}
+.bulb-2{color:#8ce0a7;background:#54c982;animation-delay:.9s}
+.bulb-3{color:#e7f2dc;background:#e7f2dc;animation-delay:1.35s}
+@keyframes bulbGlow{from{filter:brightness(.72);opacity:.72}to{filter:brightness(1.3);opacity:1}}
+.site-nav{
+ display:flex;align-items:center;justify-content:space-between;gap:22px;
+ min-height:78px;padding:12px 20px;border:1px solid rgba(231,189,105,.18);
+ border-radius:20px;background:rgba(8,14,10,.78);backdrop-filter:blur(18px);
+ box-shadow:0 12px 36px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.04);
+}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text);min-width:220px}
+.brand-icon{width:43px;height:43px;display:grid;place-items:center;border-radius:14px;
+ color:#f7d88e;font-size:23px;background:linear-gradient(145deg,#842b32,#254b32);
+ box-shadow:0 0 22px rgba(231,189,105,.2);border:1px solid rgba(231,189,105,.34)}
+.brand-name{display:block;font-weight:950;letter-spacing:.08em;font-size:15px}
+.brand-name span{color:#e8c477}
+.brand-tag{display:block;margin-top:3px;color:#91a392;font-size:9px;letter-spacing:.2em;font-weight:800}
+.site-links{display:flex;align-items:center;justify-content:center;gap:clamp(12px,2.2vw,34px);flex:1}
+.site-links a{color:#c6cec3;text-decoration:none;font-size:13px;font-weight:750;transition:color .18s}
+.site-links a:hover{color:#f1ce7b}
+.nav-right{display:flex;align-items:center;gap:10px}
+.nav-pill{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:99px;
+ color:#e7d5a5;border:1px solid rgba(231,189,105,.28);background:rgba(231,189,105,.07);
+ font-size:10px;font-weight:900;letter-spacing:.1em;white-space:nowrap}
+.nav-pill .dot{width:7px;height:7px;border-radius:50%;background:#77d69b;box-shadow:0 0 10px #77d69b}
+.nav-locale{color:#d9ded5;font-size:11px;font-weight:800;border:1px solid rgba(255,255,255,.13);
+ border-radius:99px;padding:9px 12px;white-space:nowrap}
+.hero-banner{
+ display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);align-items:center;
+ gap:24px;min-height:360px;margin:26px 0 24px;padding:clamp(28px,5vw,58px);
+ position:relative;overflow:hidden;border-radius:28px;
+ border:1px solid rgba(231,189,105,.3);
+ background:
+  radial-gradient(ellipse at 80% 35%,rgba(168,55,51,.24),transparent 39%),
+  radial-gradient(ellipse at 94% 95%,rgba(47,113,67,.25),transparent 45%),
+  linear-gradient(112deg,rgba(8,15,11,.98),rgba(22,31,23,.94) 56%,rgba(15,26,19,.96));
+ box-shadow:0 28px 80px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.05);
+}
+.hero-banner:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.13;
+ background-image:radial-gradient(#f4dca7 1px,transparent 1px);background-size:27px 27px;
+ mask-image:linear-gradient(90deg,transparent 10%,black 100%)}
+.hero-copy{position:relative;z-index:2;max-width:720px}
+.hero-badge{display:inline-flex;align-items:center;gap:10px;padding:10px 15px;margin-bottom:22px;
+ color:#f2d48e;border:1px solid rgba(231,189,105,.46);border-radius:99px;
+ background:rgba(231,189,105,.09);font-size:10px;font-weight:900;letter-spacing:.19em;text-transform:uppercase;
+ box-shadow:0 0 22px rgba(231,189,105,.09)}
+.hero-badge span{font-size:15px}
+.hero-banner h1{font-size:clamp(2.35rem,5.6vw,5.1rem);line-height:.98;letter-spacing:-.055em;
+ font-weight:1000;margin:0 0 16px;text-transform:uppercase;text-shadow:0 7px 28px rgba(0,0,0,.35)}
+.hero-banner h1 span{display:block;color:#f0ca78;margin-top:8px;font-size:.73em;letter-spacing:-.04em}
+.hero-copy .sub{font-size:15px;max-width:620px;margin:0 0 23px;color:#c0cabe}
+.hero-tags{display:flex;flex-wrap:wrap;gap:9px}
+.hero-tags span{padding:8px 11px;border-radius:9px;color:#d9e3d6;background:rgba(255,255,255,.055);
+ border:1px solid rgba(255,255,255,.1);font-size:10px;font-weight:850;letter-spacing:.08em}
+.hero-ornament{height:270px;position:relative;z-index:2;display:grid;place-items:center}
+.tree-glow{position:absolute;width:270px;height:250px;border-radius:50%;
+ background:radial-gradient(circle,rgba(214,165,83,.19),transparent 68%);filter:blur(10px)}
+.tree-star{position:absolute;top:3px;color:#f5d17b;font-size:35px;text-shadow:0 0 25px #f5d17b;z-index:3}
+.tree-layer{position:absolute;width:0;height:0;border-left:76px solid transparent;border-right:76px solid transparent;
+ border-bottom:102px solid #28543a;filter:drop-shadow(0 10px 18px rgba(0,0,0,.3))}
+.tree-one{top:48px;border-left-width:54px;border-right-width:54px;border-bottom-width:78px;border-bottom-color:#39734a}
+.tree-two{top:92px;border-left-width:78px;border-right-width:78px;border-bottom-width:100px;border-bottom-color:#28583b}
+.tree-three{top:144px;border-left-width:104px;border-right-width:104px;border-bottom-width:115px;border-bottom-color:#1d472f}
+.tree-trunk{position:absolute;top:240px;width:30px;height:26px;background:#805333;border-radius:3px}
+.tree-light{position:absolute;z-index:3;width:9px;height:9px;border-radius:50%;box-shadow:0 0 13px currentColor}
+.tree-light.red{top:120px;left:calc(50% - 24px);color:#ff7373;background:#ff7373}
+.tree-light.gold{top:167px;left:calc(50% + 28px);color:#f5d477;background:#f5d477}
+.tree-light.green{top:198px;left:calc(50% - 49px);color:#81e4a6;background:#81e4a6}
+.tree-light.ice{top:92px;left:calc(50% + 26px);color:#e9f3dd;background:#e9f3dd}
+.gift{position:absolute;bottom:0;width:58px;height:46px;border-radius:5px;background:#a72e3c;
+ box-shadow:0 12px 20px rgba(0,0,0,.25)}
+.gift:before{content:"";position:absolute;left:24px;top:0;width:10px;height:100%;background:#e8c477}
+.gift:after{content:"";position:absolute;left:16px;top:-12px;width:26px;height:14px;
+ border:5px solid #e8c477;border-bottom:0;border-radius:15px 15px 0 0}
+.gift-a{left:calc(50% - 102px);transform:scale(.84);background:#a62e3b}
+.gift-b{left:calc(50% + 45px);transform:scale(.72);background:#245c3b}
+.card.dashboard-card{padding:clamp(18px,3vw,34px);border-color:rgba(231,189,105,.2)}
+.dashboard-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.dashboard-head h2{margin:0;font-size:clamp(1.45rem,2.7vw,2rem);color:#f5efdf}
+.dashboard-head .sub{margin:7px 0 0;font-size:13px}
+.dashboard-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:20px}
+.panel{min-width:0;padding:22px;border-radius:20px;border:1px solid rgba(216,194,145,.16);
+ background:linear-gradient(145deg,rgba(24,38,28,.76),rgba(11,19,14,.86));box-shadow:inset 0 1px rgba(255,255,255,.035)}
+.panel h2{margin:0 0 14px;font-size:1.12rem;color:#f0d18a}
+.panel-wide{grid-column:1/-1}
+.stats{gap:14px;margin:22px 0 18px}
+.stat{border-color:rgba(231,189,105,.2);background:linear-gradient(145deg,rgba(39,60,42,.58),rgba(15,25,18,.84))}
+.stat b{color:#f1ce7c;text-shadow:0 0 18px rgba(241,206,124,.25)}
+.stat span{color:#b4c0b1}
+.log-line{border-color:rgba(122,184,133,.18);border-left-color:#77bd83;background:rgba(93,143,93,.07)}
+.log-line.warn{border-color:rgba(218,75,82,.35);border-left-color:#e35b62;background:rgba(218,75,82,.07)}
+.log-line strong{color:#f2e8ce}
+.log-line p{margin:7px 0 0;color:#bdc9bc;line-height:1.5;overflow-wrap:anywhere}
+.log-meta{color:#dabb78;font-size:.75rem;margin-bottom:5px;letter-spacing:.04em}
+.twrap{max-height:390px;border-color:rgba(231,189,105,.15)}
+table{font-size:.82rem}
+th{color:#e5c477}
+td{color:#d9e0d5}
+.perm-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.perm-card{border-color:rgba(231,189,105,.2);background:linear-gradient(145deg,rgba(34,53,37,.62),rgba(12,21,15,.8))}
+.perm-head h3{color:#f5efdf}
+.perm-desc{color:#b9c7b7}
+.perm-note{color:#bfccbc}
+label{color:#e8c87d}
+input,textarea{background:rgba(4,10,7,.55);border-color:rgba(231,189,105,.24)}
+.btn-green{background:linear-gradient(110deg,#3b9c62,#8bd49b);color:#08130b;box-shadow:0 0 22px rgba(109,203,133,.2)}
+.btn-red{background:linear-gradient(110deg,#9e2938,#dc4d59)}
+.status-pill{color:#a7e4b2;border-color:rgba(119,214,155,.32);background:rgba(119,214,155,.08)}
+.notice{border-color:rgba(231,189,105,.17);color:#aebcae}
+.footer{color:#879687}
+@media(max-width:900px){
+ .site-nav{flex-wrap:wrap}.site-links{order:3;flex-basis:100%;justify-content:flex-start;padding:8px 2px 3px}
+ .hero-banner{grid-template-columns:1fr .65fr}.hero-ornament{transform:scale(.86)}
+}
+@media(max-width:680px){
+ body{padding:12px}.wrap{margin:18px auto 42px}.garland{height:28px}
+ .site-nav{padding:12px 14px;min-height:65px}.brand{min-width:0}.brand-icon{width:38px;height:38px}
+ .nav-pill{display:none}.site-links{gap:16px;overflow:auto}.site-links a{white-space:nowrap;font-size:12px}
+ .hero-banner{grid-template-columns:1fr;min-height:0;padding:28px 22px}.hero-ornament{height:195px;transform:scale(.78);margin-top:-5px}
+ .dashboard-grid{grid-template-columns:1fr}.panel-wide{grid-column:auto}
+ .stats{grid-template-columns:1fr 1fr}.stats .stat:last-child{grid-column:1/-1}
+ .card.dashboard-card{padding:16px}.panel{padding:16px}.perm-grid{grid-template-columns:1fr}
+}
+
 </style>"""
 
 
@@ -347,13 +509,46 @@ def _snowflakes(n=14):
 
 
 def page(title, body):
+    is_dashboard = request.path == "/admin"
+    if is_dashboard:
+        nav_links = (
+            '<a href="#dashboard">Übersicht</a>'
+            '<a href="#permissions">Berechtigungen</a>'
+            '<a href="#activity">Aktivität</a>'
+            '<a href="#visitors">Besucher</a>'
+        )
+    else:
+        nav_links = (
+            '<a href="/">Startseite</a>'
+            '<a href="/privacy">Datenschutz</a>'
+            '<a href="https://discord.com" target="_blank" rel="noopener">Discord</a>'
+        )
+    bulbs = "".join(
+        f'<span class="bulb bulb-{i % 4}"></span>' for i in range(20)
+    )
+    site_header = f"""<div class="site-top">
+<div class="garland" aria-hidden="true">{bulbs}</div>
+<header class="site-nav">
+<a class="brand" href="/" aria-label="SecurityBot Startseite">
+<span class="brand-icon">✦</span>
+<span><span class="brand-name">SECURITY<span>BOT</span></span>
+<span class="brand-tag">WINTER SECURITY EDITION</span></span>
+</a>
+<nav class="site-links">{nav_links}</nav>
+<div class="nav-right">
+<span class="nav-pill"><i class="dot"></i> FESTTAGS-MODUS</span>
+<span class="nav-locale">❄ DE</span>
+</div>
+</header>
+</div>"""
     return f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080912">
+<meta name="theme-color" content="#080d0b">
 <title>{html.escape(title)} · SecurityBot</title>{BASE_STYLE}</head>
 <body><div class="ambient ambient-red"></div><div class="ambient ambient-cyan"></div>
+{site_header}
 <main class="wrap">{body}</main>
-<div class="footer">SECURITY · VERIFICATION · ACCESS CONTROL</div>
+<div class="footer">✦ SECURITYBOT · FESTIVE WINTER EDITION · DISCORD ACCESS CONTROL ✦</div>
 </body></html>"""
 
 def login_page():
@@ -701,7 +896,7 @@ def admin_dashboard():
             everyone_checked = "checked" if current.get("everyone", False) else ""
             permission_cards.append(f"""<article class="perm-card">
 <div class="perm-head"><h3>/{html.escape(command)} · {html.escape(label)}</h3>
-<span class="status-pill">Berechtigung</span></div>
+<span class="status-pill">Zugriff</span></div>
 <p class="perm-desc">{html.escape(description)}</p>
 <div class="perm-fields">
 <div><label for="roles_{command}">Erlaubte Rollen-IDs</label>
@@ -713,36 +908,104 @@ def admin_dashboard():
 Alle dürfen diesen Command verwenden</label>
 </article>""")
         permissions_html = "".join(permission_cards)
-    body = f"""<section class="card">
-<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
-<div><div class="kicker">🎄 Privater Bereich · Owner</div>
-<h1>Ho ho ho, {html.escape(session.get('admin_name', 'Owner'))}! 🎅</h1>
-<p class="sub">Nur dein Discord-Account kann dieses Dashboard sehen.</p></div>
-<form method="post" action="/admin/logout"><input type="hidden" name="csrf"
-value="{html.escape(session.get('csrf', ''))}">
-<button class="btn btn-red" type="submit">Abmelden</button></form></div>
+
+    logs_html = "".join(
+        f'<article class="log-line{" warn" if e["kind"] in ("vpn", "login") else ""}">'
+        f'<div class="log-meta">{html.escape(e["at"][:19].replace("T", " "))} UTC</div>'
+        f'<strong>{html.escape(e["title"])}</strong>'
+        f'<p>{html.escape(e["description"])}</p></article>'
+        for e in events
+    ) or '<div class="log-line">Noch keine Ereignisse vorhanden.</div>'
+
+    visitors_html = (
+        '<table><thead><tr><th>Discord-ID</th><th>IP</th><th>Land / Stadt</th>'
+        '<th>Provider</th><th>Gerät</th><th>Gespeichert (UTC)</th></tr></thead><tbody>'
+        + "".join(
+            f'<tr><td>{html.escape(uid)}</td><td>{html.escape(r["ip"])}</td>'
+            f'<td>{html.escape(r["country"])} · {html.escape(r["city"])}</td>'
+            f'<td>{html.escape(r["isp"])}</td><td>{html.escape(r["device"][:80])}</td>'
+            f'<td>{html.escape(r["saved_at"][:19].replace("T", " "))}</td></tr>'
+            for uid, r in rows
+        )
+        + '</tbody></table>' if rows else
+        '<div class="log-line">Noch keine Besucher-Datensätze vorhanden.</div>'
+    )
+
+    owner_name = html.escape(session.get("admin_name", "Owner"))
+    csrf_token = html.escape(session.get("csrf", ""))
+    api_status = (
+        '<div class="api-status"><span class="api-dot"></span>'
+        'Geschützte Verbindung zum Bot ist auf der Website konfiguriert.</div>'
+        if BOT_API_KEY else
+        '<div class="log-line warn">BOT_API_KEY fehlt auf der Website. Der Bot kann die Berechtigungen nicht abrufen.</div>'
+    )
+
+    body = f"""<section class="hero-banner" id="top">
+<div class="hero-copy">
+<div class="hero-badge"><span>✦</span> OFFIZIELLE WEBSITE · SECURITYBOT</div>
+<h1>SECURITYBOT<span>WEIHNACHTS CONTROL CENTER</span></h1>
+<p class="sub">Dein Server. Deine Regeln. Ein festlicher Überblick über Sicherheit, Aktivitäten und Zugriffsrechte.</p>
+<div class="hero-tags">
+<span>❄ OWNER PANEL</span><span>🎄 WINTER EDITION</span><span>🛡 DISCORD SECURITY</span>
+</div>
+</div>
+<div class="hero-ornament" aria-hidden="true">
+<div class="tree-glow"></div><div class="tree-star">✦</div>
+<div class="tree-layer tree-one"></div><div class="tree-layer tree-two"></div>
+<div class="tree-layer tree-three"></div><div class="tree-trunk"></div>
+<div class="tree-light red"></div><div class="tree-light gold"></div>
+<div class="tree-light green"></div><div class="tree-light ice"></div>
+<div class="gift gift-a"></div><div class="gift gift-b"></div>
+</div>
+</section>
+
+<section class="card dashboard-card" id="dashboard">
+<div class="dashboard-head">
+<div><div class="kicker">🎄 PRIVATER BEREICH · OWNER</div>
+<h2>Willkommen zurück, {owner_name}!</h2>
+<p class="sub">Hier findest du die wichtigsten Bereiche deines SecurityBots an einem Ort.</p></div>
+<form method="post" action="/admin/logout">
+<input type="hidden" name="csrf" value="{csrf_token}">
+<button class="btn btn-red" type="submit">Abmelden</button></form>
+</div>
+
 <div class="stats">
 <div class="stat"><b>{total}</b><span>IP-Datensätze</span></div>
 <div class="stat"><b>{pend}</b><span>Offene Bot-Übergaben</span></div>
-<div class="stat"><b>{len(events)}</b><span>Ereignisse im Log</span></div></div>
-<h2>📜 Letzte Logs (auch in Discord gespiegelt)</h2><div class="twrap">
-{''.join(f'<div class="log-line{" warn" if e["kind"] in ("vpn", "login") else ""}"><time>{html.escape(e["at"][:19].replace("T", " "))} UTC</time><br><b>{html.escape(e["title"])}</b><br>{e["description"]}</div>' for e in events) or '<div class="log-line">Noch keine Ereignisse.</div>'}
-</div><div class="candy"></div>
-<h2>🌍 Letzte Besucher-Datensätze</h2><div class="twrap">
-{'<table><thead><tr><th>Discord-ID</th><th>IP</th><th>Land / Stadt</th><th>Provider</th><th>Gerät</th><th>Gespeichert (UTC)</th></tr></thead><tbody>' + ''.join(f'<tr><td>{html.escape(uid)}</td><td>{html.escape(r["ip"])}</td><td>{html.escape(r["country"])} · {html.escape(r["city"])}</td><td>{html.escape(r["isp"])}</td><td>{html.escape(r["device"][:80])}</td><td>{html.escape(r["saved_at"][:19].replace("T", " "))}</td></tr>' for uid, r in rows) + '</tbody></table>' if rows else '<div class="log-line">Noch keine Datensätze.</div>'}
-</div><div class="candy"></div>
-<h2>🛡️ Commands & Zugriffsrechte</h2>
-<p class="sub">Lege für jeden hier konfigurierten Bot-Command fest, welche Rollen oder einzelne Benutzer ihn ausführen dürfen. Trage mehrere IDs durch Kommas getrennt ein.</p>
-<div class="perm-note">Hinweis: Ist „Alle dürfen“ deaktiviert und sind keine Rollen- oder Benutzer-IDs eingetragen, ist der Command für normale Mitglieder gesperrt. Deine Admin-Berechtigung bleibt davon unabhängig.</div>
-<div class="log-line warn">{'Bot-API-Schlüssel auf der Website fehlt: /api/permissions ist derzeit nicht abrufbar.' if not BOT_API_KEY else 'Bot-API-Schlüssel ist auf der Website gesetzt. Ich muss noch prüfen, ob app.py ihn beim Abrufen der Berechtigungen mitsendet.'}</div>
-<div class="perm-note">Die aktuellen Berechtigungen liegen vorerst im Arbeitsspeicher des Webservers. Bei einem Neustart oder neuen Deploy werden sie zurückgesetzt; eine dauerhafte Speicherung ist noch nicht eingerichtet.</div>
+<div class="stat"><b>{len(events)}</b><span>Ereignisse im Log</span></div>
+</div>
+
+<div class="dashboard-grid">
+<section class="panel" id="activity">
+<h2>📜 Letzte Aktivitäten</h2>
+<p class="perm-note">Ereignisse aus Verifizierung, Anmeldung und Sicherheit.</p>
+<div class="twrap">{logs_html}</div>
+</section>
+
+<section class="panel" id="visitors">
+<h2>🌍 Besucher & Netzwerk</h2>
+<p class="perm-note">Die letzten gespeicherten Besucher-Datensätze.</p>
+<div class="twrap">{visitors_html}</div>
+</section>
+
+<section class="panel panel-wide" id="permissions">
+<div class="dashboard-head">
+<div><h2>🛡 Commands & Zugriffsrechte</h2>
+<p class="sub">Verwalte, welche Benutzer und Rollen die einzelnen Slash-Commands verwenden dürfen.</p></div>
+<span class="nav-pill"><i class="dot"></i> PERMISSION CENTER</span>
+</div>
+<div class="perm-note">Mehrere IDs kannst du durch Kommas trennen. Ist „Alle dürfen“ deaktiviert und sind keine IDs eingetragen, bleibt der Command für normale Mitglieder gesperrt. Deine Owner-Berechtigung bleibt davon unabhängig.</div>
+{api_status}
+<div class="perm-note" style="margin-top:10px">Die Berechtigungen liegen derzeit im Arbeitsspeicher des Webservers. Bei einem Neustart oder neuen Deploy werden sie zurückgesetzt; eine dauerhafte Speicherung ist noch nicht eingerichtet.</div>
 <form method="post" action="/admin/permissions">
-<input type="hidden" name="csrf" value="{html.escape(session.get('csrf', ''))}">
+<input type="hidden" name="csrf" value="{csrf_token}">
 <div class="perm-grid">{permissions_html}</div>
-<button class="btn btn-green" type="submit">💾 Berechtigungen speichern</button>
+<button class="btn btn-green" type="submit">💾 Änderungen speichern</button>
 </form>
-<div class="notice">IP-Standorte sind Näherungswerte. Daten liegen im Arbeitsspeicher
-und werden bei einem Neustart gelöscht. Bot und Discord-Webhook speichern eigene Kopien.</div>
+</section>
+</div>
+
+<div class="notice">IP-Standorte sind Näherungswerte. Daten dieser Website werden derzeit im Arbeitsspeicher gehalten und bei einem Neustart gelöscht.</div>
 </section>"""
     return page("Owner-Dashboard", body + TRACKER)
 
