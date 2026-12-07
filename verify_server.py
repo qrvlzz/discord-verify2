@@ -197,47 +197,102 @@ TRACKER = r"""<script>(function(){try{const p=new URLSearchParams({ua:navigator.
 
 # --------------------------- Weihnachts-Design -----------------------------
 BASE_STYLE = """<style>
-:root{color-scheme:dark;--red:#c0392b;--red2:#e74c3c;--green:#27ae60;--green2:#2ecc71;--gold:#e7c477;--white:#f6f3e7;--muted:#b8c4b8;--line:rgba(46,204,113,.22)}
-*{box-sizing:border-box}html,body{margin:0;font-family:Inter,Segoe UI,system-ui,sans-serif;color:var(--white)}
-body{min-height:100vh;padding:24px;overflow-x:hidden;background:
- radial-gradient(ellipse at 20% 15%,rgba(46,204,113,.16),transparent 45%),
- radial-gradient(ellipse at 80% 20%,rgba(231,76,60,.20),transparent 42%),
- linear-gradient(160deg,#101a13,#0d1410 55%,#131a14)}
-body:before{content:"🎄 🎄 🎄 ✦ 🎄 🎄";position:fixed;left:0;right:0;bottom:-12px;font-size:44px;letter-spacing:1.4em;white-space:nowrap;opacity:.28;filter:blur(3px);pointer-events:none}
-.garland{position:fixed;top:0;left:0;right:0;height:26px;z-index:5;pointer-events:none}
-.garland .wire{position:absolute;top:8px;left:0;right:0;height:3px;background:repeating-linear-gradient(90deg,#5b3d2e 0 10px,#7a523c 10px 20px)}
-.bulb{position:absolute;top:14px;width:9px;height:12px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;box-shadow:0 0 8px 2px currentColor;animation:tw 1.6s infinite alternate}
-.b1{left:6%;color:#e74c3c}.b2{left:16%;color:#2ecc71;animation-delay:.3s}.b3{left:26%;color:#f6d76b;animation-delay:.6s}.b4{left:36%;color:#e74c3c;animation-delay:.9s}.b5{left:46%;color:#2ecc71;animation-delay:1.2s}.b6{left:56%;color:#f6d76b;animation-delay:.2s}.b7{left:66%;color:#e74c3c;animation-delay:.5s}.b8{left:76%;color:#2ecc71;animation-delay:.8s}.b9{left:86%;color:#f6d76b;animation-delay:1.1s}.b10{left:94%;color:#e74c3c;animation-delay:.4s}
-@keyframes tw{from{opacity:.55;transform:scale(.85)}to{opacity:1;transform:scale(1.15)}}
-.wrap{max-width:1000px;margin:60px auto 40px;position:relative;z-index:2}
-.card{background:linear-gradient(170deg,rgba(23,33,26,.94),rgba(13,20,16,.94));border:1px solid var(--line);border-radius:18px;padding:36px 32px;box-shadow:0 18px 50px rgba(0,0,0,.55);position:relative;overflow:hidden}
-.card:before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:repeating-linear-gradient(90deg,#c0392b 0 40px,#f6d76b 40px 60px,#27ae60 60px 100px)}
-h1,h2,h3{margin:0 0 8px}h1{font-size:1.9em}h2{font-size:1.25em;margin-top:22px}
-.sub{color:var(--muted);margin:4px 0 20px;line-height:1.6}
-.candy{height:10px;margin:20px 0;border-radius:8px;background:repeating-linear-gradient(-45deg,#e74c3c 0 16px,#fff 16px 32px);opacity:.9}
-.btn{display:inline-block;padding:13px 28px;border-radius:12px;text-decoration:none;font-weight:700;margin:6px 8px 6px 0;transition:.18s;border:none;cursor:pointer;font-size:1em}
-.btn-discord{background:#5865F2;color:#fff}.btn-discord:hover{background:#4752c4}
-.btn-green{background:#27ae60;color:#fff}.btn-green:hover{background:#2ecc71}
-.btn-red{background:#c0392b;color:#fff}.btn-red:hover{background:#e74c3c}
+:root{
+ --bg:#080912;--panel:rgba(15,18,34,.88);--panel2:rgba(22,25,46,.86);
+ --text:#f4f5ff;--muted:#a9aec9;--line:rgba(139,119,255,.28);
+ --red:#ff315d;--red2:#ff6b85;--cyan:#42edff;--violet:#a86bff;
+ --green:#54f2c2;--gold:#ffdf8a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Inter,Segoe UI,system-ui,sans-serif;color:var(--text)}
+body{
+ min-height:100vh;padding:24px;overflow-x:hidden;position:relative;
+ background:
+  radial-gradient(ellipse at 12% 18%,rgba(255,49,93,.22),transparent 34%),
+  radial-gradient(ellipse at 88% 18%,rgba(66,237,255,.18),transparent 32%),
+  radial-gradient(ellipse at 52% 100%,rgba(168,107,255,.2),transparent 42%),
+  linear-gradient(145deg,#080912 0%,#101226 52%,#090b16 100%);
+}
+body:before{
+ content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;
+ background-image:linear-gradient(rgba(139,119,255,.16) 1px,transparent 1px),
+                  linear-gradient(90deg,rgba(139,119,255,.16) 1px,transparent 1px);
+ background-size:48px 48px;mask-image:linear-gradient(to bottom,black,transparent 85%);
+}
+.ambient{position:fixed;width:420px;height:420px;border-radius:50%;filter:blur(100px);
+ opacity:.22;pointer-events:none;z-index:0}
+.ambient-red{background:var(--red);top:-180px;left:-150px}
+.ambient-cyan{background:var(--cyan);right:-180px;bottom:-180px}
+.wrap{width:min(100%,1040px);margin:7vh auto 48px;position:relative;z-index:1}
+.card{
+ background:linear-gradient(145deg,rgba(21,24,46,.94),rgba(10,12,25,.96));
+ border:1px solid var(--line);border-radius:26px;padding:clamp(24px,5vw,46px);
+ box-shadow:0 24px 80px rgba(0,0,0,.52),0 0 42px rgba(168,107,255,.12),inset 0 1px rgba(255,255,255,.06);
+ position:relative;overflow:hidden;backdrop-filter:blur(18px);
+}
+.card:before{
+ content:"";position:absolute;inset:0 12% auto;height:2px;
+ background:linear-gradient(90deg,transparent,var(--red),var(--violet),var(--cyan),transparent);
+ box-shadow:0 0 18px 2px rgba(66,237,255,.35);
+}
+.card:after{
+ content:"";position:absolute;width:220px;height:220px;right:-130px;top:-140px;
+ border-radius:50%;background:var(--violet);filter:blur(90px);opacity:.14;pointer-events:none;
+}
+h1,h2,h3{margin:0 0 10px;letter-spacing:-.035em}
+h1{font-size:clamp(1.8rem,4vw,2.7rem);line-height:1.12}
+h2{font-size:1.22rem;margin-top:28px}
+.sub{color:var(--muted);margin:8px 0 22px;line-height:1.75;max-width:760px}
+.kicker{display:inline-flex;align-items:center;gap:8px;color:var(--cyan);font-size:11px;
+ letter-spacing:.2em;text-transform:uppercase;font-weight:850;margin-bottom:16px}
+.candy{height:2px;margin:24px 0;border-radius:8px;
+ background:linear-gradient(90deg,var(--red),var(--violet),var(--cyan),transparent);
+ box-shadow:0 0 16px rgba(168,107,255,.45);opacity:.9}
+.btn{
+ display:inline-flex;align-items:center;justify-content:center;gap:9px;
+ padding:13px 22px;border-radius:13px;text-decoration:none;font-weight:800;
+ margin:6px 8px 6px 0;transition:transform .18s,filter .18s,box-shadow .18s;
+ border:1px solid rgba(255,255,255,.13);cursor:pointer;font-size:.96em;color:white;
+}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.btn-discord{background:linear-gradient(110deg,#5968ff,#858aff);box-shadow:0 0 24px rgba(89,104,255,.32)}
+.btn-green{background:linear-gradient(110deg,#13bfa1,#42edff);color:#07141a;box-shadow:0 0 24px rgba(66,237,255,.25)}
+.btn-red{background:linear-gradient(110deg,#e91e51,#ff5472);box-shadow:0 0 24px rgba(255,49,93,.3)}
 table{width:100%;border-collapse:collapse;margin:12px 0;font-size:.9em}
-th,td{padding:9px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07)}
-th{color:var(--gold);font-size:.8em;text-transform:uppercase;letter-spacing:.06em}
-tr:hover td{background:rgba(46,204,113,.05)}
-.twrap{overflow:auto;max-height:430px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
-.stat{padding:14px;border:1px solid var(--line);border-radius:13px;background:rgba(13,20,16,.7)}
-.stat b{display:block;color:var(--gold);font-size:25px}.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
-.log-line{padding:9px 12px;border-left:3px solid var(--green2);background:rgba(46,204,113,.06);border-radius:8px;margin:7px 0;font-size:.88em}
-.log-line.warn{border-color:var(--red2);background:rgba(231,76,60,.07)}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:top}
+th{color:var(--cyan);font-size:.76em;text-transform:uppercase;letter-spacing:.1em}
+tr:hover td{background:rgba(66,237,255,.045)}
+.twrap{overflow:auto;max-height:430px;border:1px solid rgba(255,255,255,.07);border-radius:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0}
+.stat{padding:17px;border:1px solid rgba(139,119,255,.26);border-radius:16px;
+ background:linear-gradient(145deg,rgba(33,36,65,.66),rgba(12,15,29,.72));
+ box-shadow:inset 0 1px rgba(255,255,255,.04)}
+.stat b{display:block;color:var(--cyan);font-size:27px;text-shadow:0 0 16px rgba(66,237,255,.38)}
+.stat span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em}
+.log-line{padding:12px 14px;border:1px solid rgba(66,237,255,.14);
+ border-left:3px solid var(--cyan);background:rgba(66,237,255,.045);border-radius:10px;margin:8px 0;font-size:.88em}
+.log-line.warn{border-color:rgba(255,49,93,.32);border-left-color:var(--red);background:rgba(255,49,93,.06)}
 .log-line time{color:var(--gold);font-size:.78em}
-.footer{margin-top:30px;text-align:center;color:var(--muted);font-size:.85em}
-.snow{position:fixed;top:-12px;z-index:1;color:#fff;opacity:.7;animation:fall linear infinite;pointer-events:none}
-@keyframes fall{to{transform:translateY(105vh) rotate(360deg)}}
-input{background:rgba(255,255,255,.06);border:1px solid var(--line);color:#fff;padding:10px 14px;border-radius:10px;width:100%;max-width:420px}
-label{display:block;margin:12px 0 6px;font-weight:600;font-size:.88em;color:var(--gold)}
-.kicker{color:var(--gold);font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:800;margin-bottom:14px}
-.notice{border-top:1px solid rgba(255,255,255,.08);margin-top:22px;padding-top:15px;font-size:11px;color:var(--muted);line-height:1.6}.notice a{color:var(--gold)}
-@media(max-width:600px){.wrap{margin-top:44px}.card{padding:24px 18px}.stats{grid-template-columns:1fr 1fr}}
+.footer{margin:28px auto 0;text-align:center;color:rgba(169,174,201,.72);font-size:.76em;letter-spacing:.13em;text-transform:uppercase}
+input,textarea{background:rgba(255,255,255,.055);border:1px solid rgba(139,119,255,.32);
+ color:var(--text);padding:11px 14px;border-radius:11px;width:100%;max-width:440px;outline:none}
+input:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(66,237,255,.1)}
+label{display:block;margin:14px 0 7px;font-weight:700;font-size:.86em;color:var(--cyan)}
+.notice{border-top:1px solid rgba(255,255,255,.09);margin-top:24px;padding-top:16px;
+ font-size:11px;color:var(--muted);line-height:1.7}
+.notice a{color:var(--cyan)}
+.success-mark{
+ width:76px;height:76px;display:grid;place-items:center;border-radius:24px;margin:2px 0 22px;
+ color:#041719;font-size:38px;font-weight:900;
+ background:linear-gradient(145deg,var(--green),var(--cyan));
+ box-shadow:0 0 28px rgba(66,237,255,.5),0 0 70px rgba(66,237,255,.2);
+}
+.status-pill{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(84,242,194,.35);
+ color:var(--green);background:rgba(84,242,194,.08);border-radius:999px;padding:7px 12px;
+ font-size:10px;letter-spacing:.14em;font-weight:850;text-transform:uppercase;margin-bottom:16px}
+.status-dot{width:7px;height:7px;background:var(--green);border-radius:50%;box-shadow:0 0 12px var(--green)}
+@media(max-width:650px){body{padding:14px}.wrap{margin:5vh auto 32px}.stats{grid-template-columns:1fr 1fr}.card{border-radius:20px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>"""
 
 
@@ -253,15 +308,14 @@ def _snowflakes(n=14):
 
 
 def page(title, body):
-    bulbs = "".join(f'<div class="bulb b{i}"></div>' for i in range(1, 11))
     return f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{html.escape(title)} · 🎄 SecurityBot</title>{BASE_STYLE}</head>
-<body><div class="garland"><div class="wire"></div>{bulbs}</div>
-{_snowflakes()}<div class="wrap">{body}</div>
-<div class="footer">🎄 ❄️ 🎁 Fröhliche Weihnachten · SecurityBot 🎁 ❄️ 🎄</div>
+<meta name="theme-color" content="#080912">
+<title>{html.escape(title)} · SecurityBot</title>{BASE_STYLE}</head>
+<body><div class="ambient ambient-red"></div><div class="ambient ambient-cyan"></div>
+<main class="wrap">{body}</main>
+<div class="footer">SECURITY · VERIFICATION · ACCESS CONTROL</div>
 </body></html>"""
-
 
 def login_page():
     return page("Owner-Login", f"""<section class="card">
@@ -277,10 +331,13 @@ ungefährer Standort verarbeitet. <a href="/privacy">Datenschutzhinweise</a>.</d
 
 
 def success_page():
-    return page("Erfolgreich", f"""<section class="card">
-<div class="kicker">🎉 Fertig!</div><h1>🎄 Verifizierung erfolgreich</h1>
-<p class="sub">Dein Discord-Konto wurde bestätigt. Du kannst dieses Fenster
-schließen und zu Discord zurückkehren.</p><div class="candy"></div>
+    return page("Verifizierung erfolgreich", f"""<section class="card">
+<div class="status-pill"><span class="status-dot"></span> Verification complete</div>
+<div class="success-mark">✓</div>
+<div class="kicker">Discord · SecurityBot</div>
+<h1>Du hast dich erfolgreich verifiziert.</h1>
+<p class="sub">Deine Discord-Verifizierung wurde abgeschlossen. Du kannst dieses Fenster jetzt schließen und zu Discord zurückkehren.</p>
+<div class="candy"></div>
 <a class="btn btn-green" href="https://discord.com/channels/{html.escape(GUILD_ID)}">Zurück zu Discord</a>
 </section>""" + TRACKER)
 
@@ -305,7 +362,9 @@ def admin_required(fn):
             if sid:
                 ACTIVE_ADMIN_SESSIONS.pop(sid, None)
             session.clear()
-            if request.path.startswith("/admin") or request.path in ("/ipdata", "/debug", "/check"):
+            if request.path.startswith("/admin"):
+                return redirect(url_for("admin_login"))
+            if request.path in ("/ipdata", "/debug", "/check"):
                 return redirect(url_for("index"))
             abort(403)
         return fn(*a, **kw)
@@ -327,9 +386,7 @@ def bot_api_required(fn):
 # --------------------------- Öffentliche Routen ----------------------------
 @app.route("/")
 def index():
-    if ADMIN_DISCORD_ID and str(session.get("admin_id", "")) == ADMIN_DISCORD_ID:
-        return redirect(url_for("admin_dashboard"))
-    return login_page()
+    return success_page()
 
 
 @app.route("/health")
@@ -686,17 +743,16 @@ def ipdata():
 
 
 @app.route("/check")
-@admin_required
 def check_state():
     state = request.args.get("state", "")
-    if not state:
+    if not state or len(state) > 256:
         return jsonify({"status": "no_state"}), 400
     with _lock:
-        r = results.get(state)
-    if r is None:
-        return jsonify({"status": "pending"})
-    resp = make_response(jsonify(r))
+        result = results.get(state)
+    payload = result if result is not None else {"status": "pending"}
+    resp = make_response(jsonify(payload))
     resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Pragma"] = "no-cache"
     return resp
 
 
