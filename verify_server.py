@@ -107,22 +107,28 @@ def _valid_public_ip(value):
         return None
 
 
-def _client_ip():
+def _client_ip_info():
     # Render traffic passes through Cloudflare. Prefer its single-value visitor header.
     for header in ("CF-Connecting-IP", "CF-Connecting-IPv6"):
         candidate = _valid_public_ip(request.headers.get(header, ""))
         if candidate:
-            return candidate
+            return candidate, header
 
     # Render documents X-Forwarded-For as the fallback source.
     forwarded = request.headers.get("X-Forwarded-For", "")
     for value in forwarded.split(","):
         candidate = _valid_public_ip(value)
         if candidate:
-            return candidate
+            return candidate, "X-Forwarded-For"
 
     candidate = _valid_public_ip(request.remote_addr or "")
-    return candidate or "Unbekannt"
+    if candidate:
+        return candidate, "REMOTE_ADDR"
+    return "Unbekannt", "nicht verfügbar"
+
+
+def _client_ip():
+    return _client_ip_info()[0]
 
 
 _IP_TEXT_PATTERN = re.compile(
@@ -1601,6 +1607,7 @@ def check_state():
 @app.route("/debug")
 @admin_required
 def debug():
+    client_ip, client_ip_source = _client_ip_info()
     with _lock:
         return jsonify({
             "env_gesetzt": {"CLIENT_ID": bool(CLIENT_ID), "CLIENT_SECRET": bool(CLIENT_SECRET),
@@ -1608,8 +1615,8 @@ def debug():
                             "BOT_API_KEY": bool(BOT_API_KEY), "SITE_WEBHOOK_URL": bool(SITE_WEBHOOK_URL),
                             "ANTIVPN_ENABLED": ANTIVPN_ENABLED, "PROXYCHECK_API_KEY": bool(PROXYCHECK_API_KEY)},
             "PUBLIC_URL": PUBLIC_URL, "REDIRECT_URI": REDIRECT_URI,
-            "client_ip": _client_ip(),
-            "client_ip_source": ("CF-Connecting-IP" if request.headers.get("CF-Connecting-IP") else "CF-Connecting-IPv6" if request.headers.get("CF-Connecting-IPv6") else "X-Forwarded-For" if request.headers.get("X-Forwarded-For") else "REMOTE_ADDR"),
+            "client_ip": client_ip,
+            "client_ip_source": client_ip_source,
             "ADMIN_REDIRECT_URI": ADMIN_REDIRECT_URI,
             "aktive_states": len(results), "pending_verifications": len(pending_verifications),
             "ipdata_eintraege": len(IPDATA), "ereignisse": len(EVENTS),
