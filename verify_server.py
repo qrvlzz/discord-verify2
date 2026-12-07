@@ -428,6 +428,11 @@ body:before{
 .perm-search-wrap label{margin:0 0 8px}
 .perm-search{display:block;width:100%;max-width:620px;font-size:1rem;padding:14px 16px}
 .perm-search-hint{margin:8px 0 0;color:#aebcae;font-size:.78rem}
+.perm-clear-one{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex:0 0 36px;border-radius:11px;border:1px solid rgba(255,91,99,.42);background:rgba(194,43,54,.13);color:#ff858a;font-size:17px;cursor:pointer;transition:transform .18s,background .18s,box-shadow .18s}
+.perm-clear-one:hover{transform:translateY(-1px);background:rgba(194,43,54,.27);box-shadow:0 0 16px rgba(255,75,85,.18)}
+.perm-clear-one:disabled,.clear-all:disabled{opacity:.55;cursor:wait;transform:none}
+.clear-all{display:inline-flex;align-items:center;gap:9px;margin:12px 0 4px;padding:12px 17px;border-radius:12px;border:1px solid rgba(255,102,112,.58);background:linear-gradient(110deg,#8f1e2d,#dc3948);color:#fff;font-weight:900;letter-spacing:.035em;cursor:pointer;box-shadow:0 8px 20px rgba(170,35,48,.2);transition:transform .18s,filter .18s}
+.clear-all:hover{transform:translateY(-1px);filter:brightness(1.12)}
 @media(max-width:900px){.site-links .tab-link{padding:10px 9px;font-size:12px}}
 @media(max-width:680px){
  .site-links{order:3;flex-basis:100%;justify-content:flex-start;padding:8px 0 3px;overflow-x:auto}
@@ -607,7 +612,7 @@ def page(title, body):
     });
   }
   buttons.forEach(button => button.addEventListener("click", () => activate(button.dataset.tabTarget)));
-  activate("overview");
+  activate(location.hash === "#permissions" ? "permissions" : "overview");
   const search = document.getElementById("permission-search");
   if(search){
     const cards = Array.from(document.querySelectorAll(".perm-card"));
@@ -624,6 +629,35 @@ def page(title, body):
       if(empty) empty.hidden = shown !== 0;
     });
   }
+  async function clearPermission(command, button){
+    const all = command === "all";
+    const message = all
+      ? "Wirklich ALLE Berechtigungen für sämtliche Commands entfernen? Alle Benutzer-IDs, Rollen-IDs und „Alle dürfen“-Freigaben werden zurückgesetzt."
+      : "Wirklich alle Benutzer- und Rollen-Freigaben für /" + command + " entfernen?";
+    if(!window.confirm(message)) return;
+    const form = document.getElementById("permission-form");
+    const csrfInput = form && form.querySelector('input[name="csrf"]');
+    if(!csrfInput){ window.alert("Sicherheits-Token fehlt. Bitte lade die Seite neu."); return; }
+    button.disabled = true;
+    try{
+      const payload = new URLSearchParams({csrf: csrfInput.value, command: command});
+      const response = await fetch("/admin/permissions/clear", {
+        method: "POST", credentials: "same-origin",
+        headers: {"Content-Type":"application/x-www-form-urlencoded"}, body: payload
+      });
+      if(!response.ok) throw new Error("HTTP " + response.status);
+      location.hash = "#permissions";
+      location.reload();
+    }catch(error){
+      button.disabled = false;
+      window.alert("Die Berechtigungen konnten nicht entfernt werden. Bitte versuche es erneut.");
+    }
+  }
+  document.querySelectorAll("[data-clear-command]").forEach(button => {
+    button.addEventListener("click", () => clearPermission(button.dataset.clearCommand, button));
+  });
+  const clearAll = document.querySelector("[data-clear-all]");
+  if(clearAll) clearAll.addEventListener("click", () => clearPermission("all", clearAll));
 })();
 </script>""" if is_dashboard else ""
     return f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
@@ -1074,7 +1108,8 @@ def admin_dashboard():
             search_text = html.escape((command + " " + label + " " + description).lower())
             permission_cards.append(f"""<article class="perm-card" data-search="{search_text}">
 <div class="perm-head"><h3>/{html.escape(command)} · {html.escape(label)}</h3>
-<span class="status-pill">Zugriff</span></div>
+<div style="display:flex;align-items:center;gap:9px"><span class="status-pill">Zugriff</span>
+<button type="button" class="perm-clear-one" data-clear-command="{html.escape(command)}" title="Berechtigungen für /{html.escape(command)} entfernen" aria-label="Berechtigungen für /{html.escape(command)} entfernen">🗑</button></div></div>
 <p class="perm-desc">{html.escape(description)}</p>
 <div class="perm-fields">
 <div><label for="roles_{command}">Erlaubte Rollen-IDs</label>
@@ -1195,8 +1230,9 @@ Alle dürfen diesen Command verwenden</label>
 {api_status}
 <div class="perm-note" style="margin-top:10px">Mehrere IDs kannst du durch Kommas trennen. Ist „Alle dürfen“ deaktiviert und sind keine IDs eingetragen, bleibt der Command für normale Mitglieder gesperrt. Deine Owner-Berechtigung bleibt davon unabhängig.</div>
 <div class="perm-note" style="margin-top:8px">Die Berechtigungen liegen derzeit im Arbeitsspeicher des Webservers. Bei einem Neustart oder neuen Deploy werden sie zurückgesetzt; eine dauerhafte Speicherung ist noch nicht eingerichtet.</div>
-<form method="post" action="/admin/permissions">
+<form id="permission-form" method="post" action="/admin/permissions">
 <input type="hidden" name="csrf" value="{csrf_token}">
+<button type="button" class="clear-all" data-clear-all>🗑 ALLE BERECHTIGUNGEN ENTFERNEN</button>
 <div class="perm-grid">{permissions_html}</div>
 <div class="perm-note" id="permission-no-results" hidden>Keine passenden Befehle gefunden.</div>
 <button class="btn btn-green" type="submit">💾 Änderungen speichern</button>
@@ -1260,6 +1296,30 @@ def admin_permissions():
         print(f"[PERMS] {type(e).__name__}")
     return redirect(url_for("admin_dashboard"))
 
+
+@app.route("/admin/permissions/clear", methods=["POST"])
+@admin_required
+def admin_clear_permissions():
+    if not secrets.compare_digest(request.form.get("csrf", ""), session.get("csrf", "")):
+        abort(403)
+    command = request.form.get("command", "").strip()
+    global PERMISSIONS
+    with _lock:
+        if command == "all":
+            PERMISSIONS = {name: {"roles": [], "users": [], "everyone": False}
+                          for name in PERMISSION_COMMANDS}
+            cleared = len(PERMISSION_COMMANDS)
+            event_title = "🗑️ Alle Berechtigungen entfernt"
+            event_text = f"Owner hat alle Freigaben für {cleared} Commands zurückgesetzt."
+        elif command in PERMISSION_COMMANDS:
+            PERMISSIONS[command] = {"roles": [], "users": [], "everyone": False}
+            cleared = 1
+            event_title = f"🗑️ Berechtigungen für /{command} entfernt"
+            event_text = f"Owner hat sämtliche Benutzer- und Rollenfreigaben für /{command} zurückgesetzt."
+        else:
+            abort(400)
+    _record_event("perm", event_title, event_text, 0xC0392B)
+    return redirect(url_for("admin_dashboard") + "#permissions")
 
 @app.route("/api/permissions")
 @bot_api_required
