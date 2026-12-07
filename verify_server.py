@@ -200,13 +200,38 @@ VPN_PROVIDER_NAMES = (
     "tunnelbear", "airvpn", "perfect privacy", "strongvpn",
     "hotspot shield", "privado vpn", "vpn unlimited", "astrill",
 )
+VPN_PROVIDER_LABELS = {
+    "mullvad": "Mullvad VPN",
+    "nordvpn": "NordVPN",
+    "protonvpn": "Proton VPN",
+    "expressvpn": "ExpressVPN",
+    "surfshark": "Surfshark",
+    "cyberghost": "CyberGhost",
+    "private internet access": "Private Internet Access",
+    "windscribe": "Windscribe",
+    "ivpn": "IVPN",
+    "ovpn": "OVPN",
+    "torguard": "TorGuard",
+    "hide.me": "hide.me",
+    "purevpn": "PureVPN",
+    "ipvanish": "IPVanish",
+    "vyprvpn": "VyprVPN",
+    "tunnelbear": "TunnelBear",
+    "airvpn": "AirVPN",
+    "perfect privacy": "Perfect Privacy",
+    "strongvpn": "StrongVPN",
+    "hotspot shield": "Hotspot Shield",
+    "privado vpn": "PrivadoVPN",
+    "vpn unlimited": "VPN Unlimited",
+    "astrill": "Astrill VPN",
+}
 
 
 def _known_vpn_provider(*values):
     text = " ".join(str(value or "") for value in values).lower()
     for brand in VPN_PROVIDER_NAMES:
         if brand in text:
-            return brand
+            return VPN_PROVIDER_LABELS.get(brand, brand)
     return ""
 
 
@@ -253,8 +278,9 @@ def _mullvad_relay_ips():
         _MULLVAD_CACHE["expires"] = now + cache_for
     return found
 
+
 def detect_vpn(ip):
-    """Returns detection details for known VPN/proxy/Tor exits, or None."""
+    """Erkennt bekannte VPN-, Proxy- und Tor-Ausgänge; None bedeutet unauffällig."""
     if not ANTIVPN_ENABLED:
         return None
     public_ip = _valid_public_ip(ip)
@@ -268,14 +294,21 @@ def detect_vpn(ip):
             return dict(cached[1]) if cached[1] else None
 
     detection = None
+    provider_error = False
+
+    # Mullvad publishes its own active relay inventory; exact IP matching avoids
+    # blocking an entire provider subnet or unrelated hosting customers.
     try:
-        # Exact match against Mullvad's own published active relay inventory.
         if public_ip in _mullvad_relay_ips():
             detection = {"provider": "Mullvad VPN", "source": "Mullvad-Relaisliste",
                          "category": "VPN"}
+    except Exception as e:
+        provider_error = True
+        print(f"[ANTIVPN] Mullvad-Abgleich fehlgeschlagen: {type(e).__name__}")
 
-        # ProxyCheck v3 returns anonymous-network detections and operator metadata.
-        if detection is None:
+    # ProxyCheck v3 is the general database check for VPN, proxy and Tor exits.
+    if detection is None:
+        try:
             params = {"tag": "0"}  # Do not store positive IP queries in the provider dashboard.
             if PROXYCHECK_API_KEY:
                 params["key"] = PROXYCHECK_API_KEY
@@ -286,39 +319,63 @@ def detect_vpn(ip):
             node = payload.get(public_ip) if isinstance(payload, dict) else None
             if not isinstance(node, dict) and isinstance(payload, dict):
                 node = payload.get("data")
+
             if isinstance(node, dict):
                 flags = node.get("detections") or {}
                 operator = node.get("operator") or {}
                 network = node.get("network") or {}
                 services = [str(x).lower() for x in (operator.get("services") or [])]
+                additional_operators = operator.get("additional_operators") or []
+                extra_names = []
+                if isinstance(additional_operators, list):
+                    extra_names = [
+                        str(item.get("name") or "")
+                        for item in additional_operators if isinstance(item, dict)
+                    ]
+
                 provider = (operator.get("name") or network.get("provider")
                             or network.get("organisation") or "")
-                provider_match = _known_vpn_provider(provider)
-                detected_flags = [name for name in ("anonymous", "vpn", "proxy", "tor")
-                                  if flags.get(name) is True]
-                vpn_services = [name for name in services
-                                if "vpn" in name or "proxy" in name]
+                provider_match = _known_vpn_provider(provider, *extra_names)
+                detected_flags = [
+                    name for name in ("anonymous", "vpn", "proxy", "tor")
+                    if flags.get(name) is True
+                ]
+                vpn_services = [
+                    name for name in services
+                    if "vpn" in name or "proxy" in name
+                ]
+
                 if detected_flags or vpn_services or provider_match:
                     category = ", ".join(detected_flags or vpn_services) or "VPN-Anbieter"
-                    detection = {"provider": provider_match or provider or "VPN/Proxy-Dienst",
-                                 "source": "ProxyCheck", "category": category}
+                    detection = {
+                        "provider": provider_match or provider or "VPN/Proxy-Dienst",
+                        "source": "ProxyCheck",
+                        "category": category,
+                    }
+        except Exception as e:
+            provider_error = True
+            print(f"[ANTIVPN] ProxyCheck-Abfrage fehlgeschlagen: {type(e).__name__}")
 
-        # Secondary ISP/organisation-name check catches providers explicitly named by the network.
-        if detection is None:
+    # Secondary ISP/organisation-name check is still attempted if the main API fails.
+    if detection is None:
+        try:
             geo = _geo_lookup(public_ip)
             provider_match = _known_vpn_provider(geo.get("isp"), geo.get("org"))
             if provider_match:
-                detection = {"provider": provider_match, "source": "Netzbetreiber-Daten",
-                             "category": "VPN-Anbieter"}
-
-    except Exception as e:
-        # Do not lock out every visitor if a detection provider is temporarily unavailable.
-        print(f"[ANTIVPN] Prüfdienst nicht erreichbar; fail-open: {type(e).__name__}")
+                detection = {
+                    "provider": provider_match,
+                    "source": "Netzbetreiber-Daten",
+                    "category": "VPN-Anbieter",
+                }
+        except Exception as e:
+            provider_error = True
+            print(f"[ANTIVPN] ISP-Prüfung fehlgeschlagen: {type(e).__name__}")
 
     with _lock:
+        # A provider outage should not cache an "allowed" result for the full 30 minutes.
+        cache_ttl = 120 if provider_error and detection is None else VPN_TTL
         _vpn_cache[public_ip] = (time.time(), detection)
     return dict(detection) if detection else None
-
 
 def is_vpn(ip):
     """Compatibility helper for any existing callers."""
