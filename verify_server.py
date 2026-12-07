@@ -357,15 +357,15 @@ def page(title, body):
 </body></html>"""
 
 def login_page():
-    return page("Owner-Login", f"""<section class="card">
-<div class="kicker">🎁 Geschützter Zugang · Nur für den Owner</div>
-<h1>🎄 Owner-Login</h1>
-<p class="sub">Melde dich mit deinem Discord-Account an. Zugriff erhält
-<strong>ausschließlich</strong> die hinterlegte Owner-Discord-ID.</p>
+    return page("Admin-Anmeldung", f"""<section class="card" style="max-width:620px;margin:0 auto">
+<div class="kicker">🛡️ Geschützter Zugang · Nur für den Owner</div>
+<h1>Zuerst anmelden</h1>
+<p class="sub">Damit wir dich deinem Admin-Dashboard zuordnen können, melde dich bitte mit deinem Discord-Account an.</p>
 <div class="candy"></div>
-<a class="btn btn-discord" href="/admin/login">🎅 Mit Discord anmelden</a>
-<div class="notice">Aus Sicherheitsgründen werden IP-Adresse, Geräteinfos und ein
-ungefährer Standort verarbeitet. <a href="/privacy">Datenschutzhinweise</a>.</div>
+<a class="btn btn-discord" href="/admin/login" style="min-width:220px;padding:15px 24px">
+<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M19.7 5.3A18.7 18.7 0 0 0 15.1 3.9l-.6 1.2a17.2 17.2 0 0 0-5 0l-.6-1.2a18.7 18.7 0 0 0-4.6 1.4C1.4 9.6.6 13.8 1 17.9a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 11 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.9-3.3-12.6ZM8.7 15.1c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm6.6 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg>
+Mit Discord anmelden</a>
+<div class="notice">Der Admin-Bereich ist ausschließlich für die hinterlegte Owner-Discord-ID freigegeben.</div>
 </section>""" + TRACKER)
 
 
