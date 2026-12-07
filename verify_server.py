@@ -56,9 +56,18 @@ results = {}                # state -> OAuth-Ergebnis (Owner-only /check)
 pending_verifications = {}  # state -> Bot-Übergabe (via /pending)
 IPDATA = {}                 # Discord-ID -> IP-/Geo-Daten
 EVENTS = []                 # Ereignisse fürs Owner-Dashboard (neueste zuerst)
-PERMISSIONS = {c: {"roles": [], "users": [], "everyone": False} for c in
-               ("ban", "kick", "timeout", "untimeout", "unban", "clear",
-                "write", "dmuser", "pull")}
+PERMISSION_COMMANDS = {
+    "ban": ("Ban", "Mit diesem Befehl können Mitglieder gesperrt werden."),
+    "kick": ("Kick", "Mit diesem Befehl können Mitglieder vom Server entfernt werden."),
+    "timeout": ("Timeout", "Mit diesem Befehl können Mitglieder stummgeschaltet werden."),
+    "untimeout": ("Untimeout", "Hebt einen aktiven Timeout auf."),
+    "unban": ("Unban", "Hebt eine bestehende Sperre auf."),
+    "clear": ("Clear", "Löscht Nachrichten im Channel."),
+    "write": ("Write", "Sendet eine Nachricht über den Bot."),
+    "dmuser": ("DM User", "Sendet eine Direktnachricht an einen Benutzer."),
+    "pull": ("Pull", "Führt die im Bot hinterlegte Pull-Aktion aus."),
+}
+PERMISSIONS = {c: {"roles": [], "users": [], "everyone": False} for c in PERMISSION_COMMANDS}
 ACTIVE_ADMIN_SESSIONS = {}
 _geo_cache, _vpn_cache, _log_rate = {}, {}, {}
 GEO_TTL, VPN_TTL = 3600, 1800
@@ -293,6 +302,20 @@ label{display:block;margin:14px 0 7px;font-weight:700;font-size:.86em;color:var(
 .status-dot{width:7px;height:7px;background:var(--green);border-radius:50%;box-shadow:0 0 12px var(--green)}
 @media(max-width:650px){body{padding:14px}.wrap{margin:5vh auto 32px}.stats{grid-template-columns:1fr 1fr}.card{border-radius:20px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.perm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.perm-card{border:1px solid rgba(139,119,255,.25);border-radius:16px;padding:17px;
+ background:linear-gradient(145deg,rgba(30,33,61,.64),rgba(12,15,29,.76))}
+.perm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.perm-head h3{margin:0;color:var(--text);font-size:1.04rem}
+.perm-desc{color:var(--muted);font-size:.83rem;line-height:1.5;margin:8px 0 14px}
+.perm-fields{display:grid;grid-template-columns:1fr;gap:8px}
+.perm-fields label{margin:4px 0 5px}
+.perm-fields input{max-width:none}
+.perm-toggle{display:flex;align-items:center;gap:9px;margin:13px 0 0!important;color:var(--green)!important;cursor:pointer}
+.perm-toggle input{width:auto!important;max-width:none;margin:0;accent-color:var(--green)}
+.perm-note{font-size:.78rem;color:var(--muted);line-height:1.6}
+@media(max-width:720px){.perm-grid{grid-template-columns:1fr}}
 </style>"""
 
 
@@ -646,7 +669,26 @@ def admin_dashboard():
                       reverse=True)[:100]
         total, pend = len(IPDATA), len(pending_verifications)
         events = list(EVENTS)
-        perms = json.dumps(PERMISSIONS, ensure_ascii=False, indent=2)
+        permission_cards = []
+        for command, (label, description) in PERMISSION_COMMANDS.items():
+            current = PERMISSIONS.get(command, {})
+            role_ids = html.escape(", ".join(str(x) for x in current.get("roles", [])))
+            user_ids = html.escape(", ".join(str(x) for x in current.get("users", [])))
+            everyone_checked = "checked" if current.get("everyone", False) else ""
+            permission_cards.append(f"""<article class="perm-card">
+<div class="perm-head"><h3>/{html.escape(command)} · {html.escape(label)}</h3>
+<span class="status-pill">Berechtigung</span></div>
+<p class="perm-desc">{html.escape(description)}</p>
+<div class="perm-fields">
+<div><label for="roles_{command}">Erlaubte Rollen-IDs</label>
+<input id="roles_{command}" name="roles_{command}" value="{role_ids}" placeholder="z. B. 123..., 456..."></div>
+<div><label for="users_{command}">Erlaubte Benutzer-IDs</label>
+<input id="users_{command}" name="users_{command}" value="{user_ids}" placeholder="z. B. 123..., 456..."></div>
+</div>
+<label class="perm-toggle"><input type="checkbox" name="everyone_{command}" value="1" {everyone_checked}>
+Alle dürfen diesen Command verwenden</label>
+</article>""")
+        permissions_html = "".join(permission_cards)
     body = f"""<section class="card">
 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
 <div><div class="kicker">🎄 Privater Bereich · Owner</div>
@@ -665,15 +707,13 @@ value="{html.escape(session.get('csrf', ''))}">
 <h2>🌍 Letzte Besucher-Datensätze</h2><div class="twrap">
 {'<table><thead><tr><th>Discord-ID</th><th>IP</th><th>Land / Stadt</th><th>Provider</th><th>Gerät</th><th>Gespeichert (UTC)</th></tr></thead><tbody>' + ''.join(f'<tr><td>{html.escape(uid)}</td><td>{html.escape(r["ip"])}</td><td>{html.escape(r["country"])} · {html.escape(r["city"])}</td><td>{html.escape(r["isp"])}</td><td>{html.escape(r["device"][:80])}</td><td>{html.escape(r["saved_at"][:19].replace("T", " "))}</td></tr>' for uid, r in rows) + '</tbody></table>' if rows else '<div class="log-line">Noch keine Datensätze.</div>'}
 </div><div class="candy"></div>
-<h2>🔐 Berechtigungen (Befugnisse je Command)</h2>
-<p class="sub">Pro Command: erlaubte <b>Rollen-IDs</b> (kommagetrennt), erlaubte
-<b>User-IDs</b> (kommagetrennt) und ob <b>everyone</b> ihn nutzen darf.
-Der Bot lädt diese Einstellungen automatisch und erzwingt sie.</p>
+<h2>🛡️ Commands & Zugriffsrechte</h2>
+<p class="sub">Lege für jeden hier konfigurierten Bot-Command fest, welche Rollen oder einzelne Benutzer ihn ausführen dürfen. Trage mehrere IDs durch Kommas getrennt ein.</p>
+<div class="perm-note">Hinweis: Ist „Alle dürfen“ deaktiviert und sind keine Rollen- oder Benutzer-IDs eingetragen, ist der Command für normale Mitglieder gesperrt. Deine Admin-Berechtigung bleibt davon unabhängig.</div>
 <form method="post" action="/admin/permissions">
 <input type="hidden" name="csrf" value="{html.escape(session.get('csrf', ''))}">
-<label>Konfiguration (JSON)</label>
-<textarea name="perms" style="width:100%;max-width:760px;min-height:260px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:#fff;padding:12px;border-radius:10px;font-family:monospace;font-size:.85em">{html.escape(perms)}</textarea><br><br>
-<button class="btn btn-green" type="submit">💾 Speichern</button>
+<div class="perm-grid">{permissions_html}</div>
+<button class="btn btn-green" type="submit">💾 Berechtigungen speichern</button>
 </form>
 <div class="notice">IP-Standorte sind Näherungswerte. Daten liegen im Arbeitsspeicher
 und werden bei einem Neustart gelöscht. Bot und Discord-Webhook speichern eigene Kopien.</div>
@@ -700,7 +740,21 @@ def admin_permissions():
         abort(403)
     global PERMISSIONS
     try:
-        raw = json.loads(request.form.get("perms", "{}"))
+        if "perms" in request.form:
+            # Backward compatibility with the earlier JSON editor.
+            raw = json.loads(request.form.get("perms", "{}"))
+        else:
+            raw = {}
+            for command in PERMISSION_COMMANDS:
+                roles = [x.strip() for x in request.form.get(f"roles_{command}", "").split(",")
+                         if x.strip().isdigit()]
+                users = [x.strip() for x in request.form.get(f"users_{command}", "").split(",")
+                         if x.strip().isdigit()]
+                raw[command] = {
+                    "roles": roles,
+                    "users": users,
+                    "everyone": request.form.get(f"everyone_{command}") == "1",
+                }
         if not isinstance(raw, dict):
             raise ValueError("kein Objekt")
         clean = {}
