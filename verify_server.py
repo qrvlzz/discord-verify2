@@ -710,6 +710,8 @@ value="{html.escape(session.get('csrf', ''))}">
 <h2>🛡️ Commands & Zugriffsrechte</h2>
 <p class="sub">Lege für jeden hier konfigurierten Bot-Command fest, welche Rollen oder einzelne Benutzer ihn ausführen dürfen. Trage mehrere IDs durch Kommas getrennt ein.</p>
 <div class="perm-note">Hinweis: Ist „Alle dürfen“ deaktiviert und sind keine Rollen- oder Benutzer-IDs eingetragen, ist der Command für normale Mitglieder gesperrt. Deine Admin-Berechtigung bleibt davon unabhängig.</div>
+<div class="log-line warn">{'Bot-API-Schlüssel auf der Website fehlt: /api/permissions ist derzeit nicht abrufbar.' if not BOT_API_KEY else 'Bot-API-Schlüssel ist auf der Website gesetzt. Ich muss noch prüfen, ob app.py ihn beim Abrufen der Berechtigungen mitsendet.'}</div>
+<div class="perm-note">Die aktuellen Berechtigungen liegen vorerst im Arbeitsspeicher des Webservers. Bei einem Neustart oder neuen Deploy werden sie zurückgesetzt; eine dauerhafte Speicherung ist noch nicht eingerichtet.</div>
 <form method="post" action="/admin/permissions">
 <input type="hidden" name="csrf" value="{html.escape(session.get('csrf', ''))}">
 <div class="perm-grid">{permissions_html}</div>
