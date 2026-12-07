@@ -830,7 +830,7 @@ def log_visitor():
 
 def _send_visitor_log(d):
     try:
-        geo = _geo_lookup(d["ip"])
+        geo = _geo_lookup(d["ip"]) if (d.get("uid") or SITE_WEBHOOK_URL) else {}
         page_path = _limit(d.get("page") or "/", 512, "/")
         # Admin-Aufrufe werden separat direkt in admin_dashboard erfasst.
         if not page_path.startswith("/admin"):
