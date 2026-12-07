@@ -219,22 +219,31 @@ def _mullvad_relay_ips():
     found = set()
     cache_for = MULLVAD_CACHE_TTL
     try:
-        response = requests.get(MULLVAD_RELAY_URL, timeout=6,
+        response = requests.get(MULLVAD_RELAY_URL, timeout=8,
                                 headers={"User-Agent": "SecurityBot-IP-Check/1.0"})
         response.raise_for_status()
         data = response.json()
-        if isinstance(data, dict):
-            data = data.get("relays") or data.get("servers") or []
-        if isinstance(data, list):
-            for relay in data:
-                if not isinstance(relay, dict) or relay.get("active") is False:
-                    continue
-                for key, value in relay.items():
-                    if not (key.startswith(("ipv4_", "ipv6_")) and "addr" in key):
-                        continue
-                    candidate = _valid_public_ip(value)
-                    if candidate:
-                        found.add(candidate)
+
+        # Mullvad's response is nested: wireguard.relays and bridge.relays.
+        # Walk the JSON tree so minor API layout changes do not silently empty the list.
+        pending_nodes = [data]
+        while pending_nodes:
+            node = pending_nodes.pop()
+            if isinstance(node, dict):
+                if ("ipv4_addr_in" in node or "ipv6_addr_in" in node):
+                    if node.get("active") is not False:
+                        for field in ("ipv4_addr_in", "ipv6_addr_in"):
+                            candidate = _valid_public_ip(node.get(field))
+                            if candidate:
+                                found.add(candidate)
+                for value in node.values():
+                    if isinstance(value, (dict, list)):
+                        pending_nodes.append(value)
+            elif isinstance(node, list):
+                pending_nodes.extend(node)
+
+        if not found:
+            print("[ANTIVPN] Mullvad-Relaisliste geladen, aber keine aktiven IPs gefunden.")
     except Exception as e:
         cache_for = 300
         print(f"[ANTIVPN] Mullvad-Relaisliste nicht erreichbar: {type(e).__name__}")
@@ -243,7 +252,6 @@ def _mullvad_relay_ips():
         _MULLVAD_CACHE["ips"] = found
         _MULLVAD_CACHE["expires"] = now + cache_for
     return found
-
 
 def detect_vpn(ip):
     """Returns detection details for known VPN/proxy/Tor exits, or None."""
