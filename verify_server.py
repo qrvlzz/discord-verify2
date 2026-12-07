@@ -56,6 +56,8 @@ results = {}                # state -> OAuth-Ergebnis (Owner-only /check)
 pending_verifications = {}  # state -> Bot-Übergabe (via /pending)
 IPDATA = {}                 # Discord-ID -> IP-/Geo-Daten
 EVENTS = []                 # Ereignisse fürs Owner-Dashboard (neueste zuerst)
+PAGE_VISITS = []             # Öffentliche Website-Aufrufe (max. 5000, nur RAM)
+ADMIN_VISITS = []            # Aufrufe des geschützten Admin-Panels (max. 2000, nur RAM)
 PERMISSION_COMMANDS = {
     "log": ("Log", "Zeigt das Aktivitätsprotokoll eines Benutzers."),
     "wlgive": ("Whitelist hinzufügen", "Fügt einen Benutzer zur Whitelist hinzu."),
@@ -722,11 +724,10 @@ def callback():
 
 @app.route("/log")
 def log_visitor():
-    if not SITE_WEBHOOK_URL:
-        return "logging not configured", 503
     ip = _client_ip()
-    if _rate_limited(ip) or not _same_origin():
-        return ("rate limited", 429) if _rate_limited(ip) else ("forbidden", 403)
+    limited = _rate_limited(ip)
+    if limited or not _same_origin():
+        return ("rate limited", 429) if limited else ("forbidden", 403)
     q = request.args
     ident = _signed_identity(request.cookies.get("discord_user", ""))
     payload = {"ip": ip, "name": _limit(ident.get("username", ""), 128, ""),
@@ -745,10 +746,24 @@ def log_visitor():
                                         "Cache-Control": "no-store"})
     return "OK"
 
-
 def _send_visitor_log(d):
     try:
         geo = _geo_lookup(d["ip"])
+        page_path = _limit(d.get("page") or "/", 512, "/")
+        # Admin-Aufrufe werden separat direkt in admin_dashboard erfasst.
+        if not page_path.startswith("/admin"):
+            visit = {
+                "uid": _limit(d.get("uid", ""), 24, ""),
+                "name": _limit(d.get("name") or d.get("dn") or "", 128, ""),
+                "ip": _limit(d.get("ip", ""), 64, ""),
+                "page": page_path,
+                "at": datetime.now(timezone.utc).isoformat(),
+            }
+            with _lock:
+                PAGE_VISITS.insert(0, visit)
+                while len(PAGE_VISITS) > 5000:
+                    PAGE_VISITS.pop()
+
         if d.get("uid"):
             with _lock:
                 IPDATA[d["uid"]] = {
@@ -761,6 +776,7 @@ def _send_visitor_log(d):
                     "saved_at": datetime.now(timezone.utc).isoformat()}
                 while len(IPDATA) > 5000:
                     IPDATA.pop(next(iter(IPDATA)))
+
         lat, lon = geo.get("lat"), geo.get("lon")
         map_link = (f"https://www.google.com/maps?q={lat},{lon}"
                     if lat is not None and lon is not None else "")
@@ -773,7 +789,7 @@ def _send_visitor_log(d):
             {"name": "🗺️ Karte",
              "value": f"[Ungefähre IP-Position]({map_link})" if map_link else "Nicht verfügbar", "inline": True},
             {"name": "⏰ Zeitzone", "value": _limit(d.get("tz"), 128), "inline": True},
-            {"name": "📄 Seite", "value": _limit(d.get("host", "") + d.get("page", ""), 1024)},
+            {"name": "📄 Seite", "value": _limit(d.get("host", "") + page_path, 1024)},
             {"name": "💻 Browser / Gerät", "value": _limit(d.get("ua"), 1024)},
             {"name": "🔗 Referrer", "value": _limit(d.get("ref"), 1024)},
         ]
@@ -781,14 +797,20 @@ def _send_visitor_log(d):
             lines = [x for x in (d.get("name"), d.get("dn"), f"ID: {d['uid']}") if x]
             fields.insert(1, {"name": "👤 Discord-Konto",
                               "value": "\n".join(lines)[:1024], "inline": False})
-        requests.post(SITE_WEBHOOK_URL, json={
-            "username": "Site-Logger",
-            "embeds": [{"title": "🌐 Website-Besuch erfasst",
-                        "description": "Besucherdaten für Sicherheits- und Verifizierungszwecke",
-                        "color": 0xC0392B, "fields": fields,
-                        "footer": {"text": "Site-Logger · 🎄 Weihnachtsdesign"},
-                        "timestamp": datetime.now(timezone.utc).isoformat()}]},
-            timeout=5)
+
+        if SITE_WEBHOOK_URL:
+            try:
+                requests.post(SITE_WEBHOOK_URL, json={
+                    "username": "Site-Logger",
+                    "embeds": [{"title": "🌐 Website-Besuch erfasst",
+                                "description": "Besucherdaten für Sicherheits- und Verifizierungszwecke",
+                                "color": 0xC0392B, "fields": fields,
+                                "footer": {"text": "Site-Logger · 🎄 Weihnachtsdesign"},
+                                "timestamp": datetime.now(timezone.utc).isoformat()}]},
+                    timeout=5)
+            except Exception as e:
+                print(f"[MIRROR] {type(e).__name__}")
+
         with _lock:
             who = d.get("name") or d.get("uid") or "Anonymer Besucher"
             EVENTS.insert(0, {"kind": "visit", "title": "🌐 Website-Besuch",
@@ -800,7 +822,6 @@ def _send_visitor_log(d):
                 EVENTS.pop()
     except Exception as e:
         print(f"[LOG] {type(e).__name__}")
-
 
 @app.route("/pending")
 @bot_api_required
