@@ -274,7 +274,8 @@ def _mullvad_relay_ips():
                 pending_nodes.extend(node)
 
         if not found:
-            print("[ANTIVPN] Mullvad-Relaisliste geladen, aber keine aktiven IPs gefunden.")
+            cache_for = 300
+            print("[ANTIVPN] Mullvad-Relaisliste geladen, aber keine aktiven IPs gefunden; erneuter Versuch in 5 Minuten.")
     except Exception as e:
         cache_for = 300
         print(f"[ANTIVPN] Mullvad-Relaisliste nicht erreichbar: {type(e).__name__}")
