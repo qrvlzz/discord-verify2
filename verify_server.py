@@ -305,5 +305,90 @@ body:after{content:"";position:fixed;inset:0;pointer-events:none;
   background-size:340px 260px;opacity:.5}
 /* Lichterkette oben mit sanften Leuchtpunkten */
 .garland{position:fixed;top:0;left:0;right:0;height:26px;z-index:5;pointer-events:none;
-  background:
-    radial
+background:
+    repeating-linear-gradient(90deg, #e74c3c 0 14px, transparent 14px 26px),
+    repeating-linear-gradient(90deg, transparent 0 4px, #2ecc71 4px 18px, transparent 18px 26px);
+}
+.garland .bulb{position:absolute;top:14px;width:9px;height:12px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;box-shadow:0 0 8px 2px currentColor;animation:twinkle 1.6s infinite alternate}
+.b1{left:6%;color:#e74c3c}.b2{left:16%;color:#2ecc71;animation-delay:.3s}.b3{left:26%;color:#f6d76b;animation-delay:.6s}
+.b4{left:36%;color:#e74c3c;animation-delay:.9s}.b5{left:46%;color:#2ecc71;animation-delay:1.2s}.b6{left:56%;color:#f6d76b;animation-delay:.2s}
+.b7{left:66%;color:#e74c3c;animation-delay:.5s}.b8{left:76%;color:#2ecc71;animation-delay:.8s}.b9{left:86%;color:#f6d76b;animation-delay:1.1s}
+.b10{left:94%;color:#e74c3c;animation-delay:.4s}
+@keyframes twinkle{from{opacity:.55;transform:scale(.85)}to{opacity:1;transform:scale(1.15)}}
+
+.wrap{max-width:960px;margin:60px auto 40px;position:relative;z-index:2}
+.card{background:linear-gradient(170deg,rgba(23,33,26,.94),rgba(13,20,16,.94));border:1px solid var(--line);border-radius:18px;padding:38px 34px;box-shadow:0 18px 50px rgba(0,0,0,.55);position:relative;overflow:hidden}
+.card:before{content:"";position:absolute;top:0;left:0;right:0;height:6px;
+  background:repeating-linear-gradient(90deg,#c0392b 0 40px,#f6d76b 40px 60px,#27ae60 60px 100px)}
+h1,h2{margin:0 0 8px}
+h1{font-size:1.9em}
+h2{font-size:1.25em;margin-top:22px}
+.sub{color:var(--muted);margin:4px 0 22px}
+.candy{height:10px;margin:22px 0;border-radius:8px;
+  background:repeating-linear-gradient(-45deg,#e74c3c 0 16px,#fff 16px 32px);
+  box-shadow:0 2px 10px rgba(0,0,0,.4);opacity:.9}
+.btn{display:inline-block;padding:13px 30px;border-radius:12px;text-decoration:none;font-weight:700;font-size:1.02em;margin:6px 8px 6px 0;transition:.18s;border:none;cursor:pointer}
+.btn-discord{background:#5865F2;color:#fff}
+.btn-discord:hover{background:#4752c4;transform:translateY(-2px)}
+.btn-green{background:#27ae60;color:#fff}
+.btn-green:hover{background:#2ecc71;transform:translateY(-2px)}
+.btn-red{background:#c0392b;color:#fff}
+.btn-red:hover{background:#e74c3c;transform:translateY(-2px)}
+.badge{display:inline-block;padding:5px 14px;border-radius:20px;font-size:.82em;font-weight:700}
+.badge-green{background:rgba(46,204,113,.15);color:#2ecc71;border:1px solid rgba(46,204,113,.4)}
+.badge-red{background:rgba(231,76,60,.15);color:#e74c3c;border:1px solid rgba(231,76,60,.4)}
+.badge-gold{background:rgba(246,215,107,.12);color:#f6d76b;border:1px solid rgba(246,215,107,.35)}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.92em}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid rgba(255,255,255,.07)}
+th{color:var(--gold);font-size:.85em;text-transform:uppercase;letter-spacing:.06em}
+tr:hover td{background:rgba(46,204,113,.05)}
+.small{color:var(--muted);font-size:.85em}
+.tree{font-size:1.5em;margin-right:6px}
+.footer{margin-top:34px;text-align:center;color:var(--muted);font-size:.85em}
+.snow{position:fixed;top:-10px;z-index:1;color:#fff;opacity:.75;animation:fall linear infinite;pointer-events:none}
+@keyframes fall{to{transform:translateY(105vh) rotate(360deg)}}
+input,select{background:rgba(255,255,255,.06);border:1px solid var(--line);color:#fff;padding:10px 14px;border-radius:10px;font-size:.95em;width:100%;max-width:420px}
+label{display:block;margin:14px 0 6px;font-weight:600;font-size:.9em;color:var(--gold)}
+code{background:rgba(46,204,113,.1);padding:2px 8px;border-radius:6px;color:#2ecc71;font-size:.9em}
+</style>
+"""
+
+# ---------------------------------------------------------------------------
+# HTML-Basistemplate (mit Lichterkette + Schneeflocken)
+# ---------------------------------------------------------------------------
+def _snowflakes(count=14):
+    import random as _rnd
+    flakes = []
+    for i in range(count):
+        left = _rnd.randint(0, 100)
+        dur = _rnd.uniform(7, 16)
+        delay = _rnd.uniform(0, 10)
+        size = _rnd.randint(12, 26)
+        flakes.append(
+            f'<div class="snow" style="left:{left}%;font-size:{size}px;'
+            f'animation-duration:{dur:.1f}s;animation-delay:{delay:.1f}s">❄</div>')
+    return "\n".join(flakes)
+
+
+def _garland():
+    return "".join(f'<div class="bulb b{i}"></div>' for i in range(1, 11))
+
+
+def page(title, body):
+    """Vollständige HTML-Seite im Weihnachts-Look."""
+    safe_title = html.escape(title)
+    return f"""<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{safe_title} · 🎄</title>
+<style>{BASE_STYLE}</style>
+</head>
+<body>
+<div class="garland">{_garland()}</div>
+{_snowflakes()}
+<div class="wrap">{body}</div>
+<div class="footer">❄️ Fröhliche Weihnachten · Powered by SecurityBot 🎄</div>
+</body>
+</html>"""
