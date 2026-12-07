@@ -473,6 +473,8 @@ td{color:#d9e0d5}
 .perm-head h3{color:#f5efdf}
 .perm-desc{color:#b9c7b7}
 .perm-note{color:#bfccbc}
+.api-status{display:flex;align-items:center;gap:10px;margin:14px 0 4px;padding:12px 14px;border:1px solid rgba(119,214,155,.24);border-radius:12px;background:rgba(70,133,81,.09);color:#c7e7c9;font-size:.82rem}
+.api-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#77d69b;box-shadow:0 0 12px #77d69b}
 label{color:#e8c87d}
 input,textarea{background:rgba(4,10,7,.55);border-color:rgba(231,189,105,.24)}
 .btn-green{background:linear-gradient(110deg,#3b9c62,#8bd49b);color:#08130b;box-shadow:0 0 22px rgba(109,203,133,.2)}
