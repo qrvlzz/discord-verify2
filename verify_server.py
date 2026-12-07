@@ -392,6 +392,51 @@ body:before{
 .site-links{display:flex;align-items:center;justify-content:center;gap:clamp(12px,2.2vw,34px);flex:1}
 .site-links a{color:#c6cec3;text-decoration:none;font-size:13px;font-weight:750;transition:color .18s}
 .site-links a:hover{color:#f1ce7b}
+.site-links .tab-link{
+ border:0;background:transparent;color:#c6cec3;padding:11px 13px;border-radius:12px;
+ font:inherit;font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer;
+ transition:background .18s,color .18s,box-shadow .18s;
+}
+.site-links .tab-link:hover{color:#f1ce7b;background:rgba(231,189,105,.07)}
+.site-links .tab-link.active{
+ color:#f5d78f;background:linear-gradient(145deg,rgba(142,47,54,.36),rgba(40,91,55,.28));
+ border:1px solid rgba(231,189,105,.28);box-shadow:inset 0 1px rgba(255,255,255,.05),0 0 18px rgba(231,189,105,.08);
+}
+.tab-panel{display:none;animation:tabEnter .24s ease}
+.tab-panel.active{display:block}
+.tab-panel[hidden],.perm-card[hidden]{display:none!important}
+@keyframes tabEnter{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.overview-tile{padding:20px;border-radius:18px;border:1px solid rgba(231,189,105,.18);background:linear-gradient(145deg,rgba(34,53,37,.62),rgba(12,21,15,.8))}
+.overview-tile b{display:block;color:#f0d18a;font-size:1.04rem;margin-bottom:7px}
+.overview-tile p{color:#bdc9bc;font-size:.86rem;line-height:1.55;margin:0}
+.tab-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:15px;flex-wrap:wrap;margin:28px 0 18px}
+.tab-heading h1{font-size:clamp(1.7rem,3vw,2.4rem);margin:0;color:#f5efdf}
+.tab-heading p{margin:8px 0 0;color:#b9c7b7;line-height:1.55}
+.data-panel{padding:clamp(17px,2.8vw,28px);margin:16px 0;border-radius:20px;border:1px solid rgba(231,189,105,.18);background:linear-gradient(145deg,rgba(24,38,28,.76),rgba(11,19,14,.86))}
+.data-panel h2{margin:0 0 8px;color:#f0d18a;font-size:1.28rem}
+.data-panel .perm-note{margin:0 0 15px}
+.data-panel .twrap{max-height:62vh}
+.data-table{min-width:650px}
+.data-table th{position:sticky;top:0;background:#142319;z-index:1}
+.data-table td{overflow-wrap:anywhere}
+.activity-feed{max-height:72vh!important;padding:4px}
+.activity-feed .log-line{padding:19px 20px;margin:12px 4px;font-size:.98rem;border-radius:14px}
+.activity-feed .log-meta{font-size:.82rem}
+.activity-feed .log-line strong{font-size:1.04rem}
+.perm-search-wrap{margin:20px 0 14px;padding:17px;border-radius:16px;background:rgba(5,12,8,.45);border:1px solid rgba(231,189,105,.21)}
+.perm-search-wrap label{margin:0 0 8px}
+.perm-search{display:block;width:100%;max-width:620px;font-size:1rem;padding:14px 16px}
+.perm-search-hint{margin:8px 0 0;color:#aebcae;font-size:.78rem}
+@media(max-width:900px){.site-links .tab-link{padding:10px 9px;font-size:12px}}
+@media(max-width:680px){
+ .site-links{order:3;flex-basis:100%;justify-content:flex-start;padding:8px 0 3px;overflow-x:auto}
+ .site-links .tab-link{padding:9px 10px}
+ .overview-grid{grid-template-columns:1fr}
+ .tab-heading{margin-top:20px}
+ .data-panel{padding:14px}
+ .activity-feed .log-line{padding:15px}
+}
 .nav-right{display:flex;align-items:center;gap:10px}
 .nav-pill{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:99px;
  color:#e7d5a5;border:1px solid rgba(231,189,105,.28);background:rgba(231,189,105,.07);
@@ -516,10 +561,10 @@ def page(title, body):
     is_dashboard = request.path == "/admin"
     if is_dashboard:
         nav_links = (
-            '<a href="#dashboard">Übersicht</a>'
-            '<a href="#permissions">Berechtigungen</a>'
-            '<a href="#activity">Aktivität</a>'
-            '<a href="#visitors">Besucher</a>'
+            '<button type="button" class="tab-link active" data-tab-target="overview" aria-selected="true">Übersicht</button>'
+            '<button type="button" class="tab-link" data-tab-target="visits" aria-selected="false">Seitenbesuche</button>'
+            '<button type="button" class="tab-link" data-tab-target="activity" aria-selected="false">Aktivitäten</button>'
+            '<button type="button" class="tab-link" data-tab-target="permissions" aria-selected="false">Berechtigungen</button>'
         )
     else:
         nav_links = (
@@ -545,6 +590,41 @@ def page(title, body):
 </div>
 </header>
 </div>"""
+    tab_script = """<script>
+(function(){
+  const buttons = Array.from(document.querySelectorAll("[data-tab-target]"));
+  const panels = Array.from(document.querySelectorAll("[data-tab-panel]"));
+  function activate(name){
+    buttons.forEach(button => {
+      const active = button.dataset.tabTarget === name;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    panels.forEach(panel => {
+      const active = panel.dataset.tabPanel === name;
+      panel.classList.toggle("active", active);
+      panel.hidden = !active;
+    });
+  }
+  buttons.forEach(button => button.addEventListener("click", () => activate(button.dataset.tabTarget)));
+  activate("overview");
+  const search = document.getElementById("permission-search");
+  if(search){
+    const cards = Array.from(document.querySelectorAll(".perm-card"));
+    const empty = document.getElementById("permission-no-results");
+    search.addEventListener("input", () => {
+      const query = search.value.trim().toLocaleLowerCase();
+      let shown = 0;
+      cards.forEach(card => {
+        const match = card.textContent.toLocaleLowerCase().includes(query);
+        card.hidden = !match;
+        if(match) shown++;
+      });
+      if(empty) empty.hidden = shown !== 0;
+    });
+  }
+})();
+</script>""" if is_dashboard else ""
     return f"""<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080d0b">
@@ -552,6 +632,7 @@ def page(title, body):
 <body><div class="ambient ambient-red"></div><div class="ambient ambient-cyan"></div>
 {site_header}
 <main class="wrap">{body}</main>
+{tab_script}
 <div class="footer">✦ SECURITYBOT · FESTIVE WINTER EDITION · DISCORD ACCESS CONTROL ✦</div>
 </body></html>"""
 
