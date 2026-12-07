@@ -402,7 +402,7 @@ def admin_required(fn):
                 ACTIVE_ADMIN_SESSIONS.pop(sid, None)
             session.clear()
             if request.path.startswith("/admin"):
-                return redirect(url_for("admin_login"))
+                return redirect(url_for("admin_signin"))
             if request.path in ("/ipdata", "/debug", "/check"):
                 return redirect(url_for("index"))
             abort(403)
@@ -613,6 +613,14 @@ def pending():
 
 
 # --------------------------- Owner-Login & Dashboard -----------------------
+@app.route("/admin/signin")
+def admin_signin():
+    if not (ADMIN_DISCORD_ID and CLIENT_ID and CLIENT_SECRET):
+        return error_page("Admin-Login nicht eingerichtet",
+                          "ADMIN_DISCORD_ID, CLIENT_ID und CLIENT_SECRET müssen gesetzt sein.", 503)
+    return login_page()
+
+
 @app.route("/admin/login")
 def admin_login():
     if not (ADMIN_DISCORD_ID and CLIENT_ID and CLIENT_SECRET):
