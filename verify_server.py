@@ -987,18 +987,91 @@ def admin_callback():
 @app.route("/admin", methods=["GET"])
 @admin_required
 def admin_dashboard():
+    # Jeden erfolgreichen Aufruf des geschützten Dashboards protokollieren.
+    admin_visit = {
+        "uid": _limit(session.get("admin_id", ""), 24, ""),
+        "name": _limit(session.get("admin_name", "Owner"), 128, "Owner"),
+        "ip": _client_ip(),
+        "at": datetime.now(timezone.utc).isoformat(),
+    }
     with _lock:
+        ADMIN_VISITS.insert(0, admin_visit)
+        while len(ADMIN_VISITS) > 2000:
+            ADMIN_VISITS.pop()
+
+        page_visits = list(PAGE_VISITS)
+        admin_visits = list(ADMIN_VISITS)
         rows = sorted(IPDATA.items(), key=lambda kv: kv[1].get("saved_at", ""),
                       reverse=True)[:100]
         total, pend = len(IPDATA), len(pending_verifications)
-        events = list(EVENTS)
+        events = [e for e in EVENTS if e.get("kind") != "visit"]
+
+        visitor_summary = {}
+        for visit in page_visits:
+            uid = str(visit.get("uid") or "")
+            ip = str(visit.get("ip") or "Unbekannt")
+            key = ("discord", uid) if uid else ("ip", ip)
+            if key not in visitor_summary:
+                visitor_summary[key] = {
+                    "uid": uid,
+                    "name": visit.get("name") or ("Nicht verifiziert" if not uid else uid),
+                    "ip": ip,
+                    "count": 0,
+                    "last": visit.get("at", ""),
+                }
+            visitor_summary[key]["count"] += 1
+
+        visitor_summary_rows = []
+        for v in visitor_summary.values():
+            visitor_summary_rows.append(
+                "<tr><td>{}</td><td>{}</td><td>{}</td><td><strong>{}</strong></td><td>{} UTC</td></tr>".format(
+                    html.escape(v["name"]),
+                    html.escape(v["uid"] or "—"),
+                    html.escape(v["ip"]),
+                    v["count"],
+                    html.escape(v["last"][:19].replace("T", " ")),
+                )
+            )
+        visitor_summary_html = "".join(visitor_summary_rows) or (
+            '<tr><td colspan="5">Noch keine öffentlichen Seitenbesuche erfasst.</td></tr>'
+        )
+
+        recent_page_rows = []
+        for v in page_visits[:100]:
+            recent_page_rows.append(
+                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{} UTC</td></tr>".format(
+                    html.escape(v.get("name") or "Nicht verifiziert"),
+                    html.escape(v.get("page") or "/"),
+                    html.escape(v.get("ip") or "Unbekannt"),
+                    html.escape(v.get("at", "")[:19].replace("T", " ")),
+                )
+            )
+        recent_page_html = "".join(recent_page_rows) or (
+            '<tr><td colspan="4">Noch keine Seitenaufrufe vorhanden.</td></tr>'
+        )
+
+        admin_visit_rows = []
+        for v in admin_visits[:200]:
+            admin_visit_rows.append(
+                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{} UTC</td></tr>".format(
+                    html.escape(v["name"]),
+                    html.escape(v["uid"]),
+                    html.escape(v["ip"]),
+                    html.escape(v["at"][:19].replace("T", " ")),
+                )
+            )
+        admin_visit_html = "".join(admin_visit_rows) or (
+            '<tr><td colspan="4">Noch keine Admin-Aufrufe protokolliert.</td></tr>'
+        )
+
         permission_cards = []
         for command, (label, description) in PERMISSION_COMMANDS.items():
             current = PERMISSIONS.get(command, {})
             role_ids = html.escape(", ".join(str(x) for x in current.get("roles", [])))
             user_ids = html.escape(", ".join(str(x) for x in current.get("users", [])))
             everyone_checked = "checked" if current.get("everyone", False) else ""
-            permission_cards.append(f"""<article class="perm-card">
+            search_text = html.escape((command + " " + label + " " + description).lower())
+            permission_cards.append(f"""<article class="perm-card" data-search="{search_text}">
 <div class="perm-head"><h3>/{html.escape(command)} · {html.escape(label)}</h3>
 <span class="status-pill">Zugriff</span></div>
 <p class="perm-desc">{html.escape(description)}</p>
@@ -1021,20 +1094,6 @@ Alle dürfen diesen Command verwenden</label>
         for e in events
     ) or '<div class="log-line">Noch keine Ereignisse vorhanden.</div>'
 
-    visitors_html = (
-        '<table><thead><tr><th>Discord-ID</th><th>IP</th><th>Land / Stadt</th>'
-        '<th>Provider</th><th>Gerät</th><th>Gespeichert (UTC)</th></tr></thead><tbody>'
-        + "".join(
-            f'<tr><td>{html.escape(uid)}</td><td>{html.escape(r["ip"])}</td>'
-            f'<td>{html.escape(r["country"])} · {html.escape(r["city"])}</td>'
-            f'<td>{html.escape(r["isp"])}</td><td>{html.escape(r["device"][:80])}</td>'
-            f'<td>{html.escape(r["saved_at"][:19].replace("T", " "))}</td></tr>'
-            for uid, r in rows
-        )
-        + '</tbody></table>' if rows else
-        '<div class="log-line">Noch keine Besucher-Datensätze vorhanden.</div>'
-    )
-
     owner_name = html.escape(session.get("admin_name", "Owner"))
     csrf_token = html.escape(session.get("csrf", ""))
     api_status = (
@@ -1044,7 +1103,8 @@ Alle dürfen diesen Command verwenden</label>
         '<div class="log-line warn">BOT_API_KEY fehlt auf der Website. Der Bot kann die Berechtigungen nicht abrufen.</div>'
     )
 
-    body = f"""<section class="hero-banner" id="top">
+    body = f"""<section class="tab-panel active" id="tab-overview" data-tab-panel="overview">
+<section class="hero-banner" id="top">
 <div class="hero-copy">
 <div class="hero-badge"><span>✦</span> OFFIZIELLE WEBSITE · SECURITYBOT</div>
 <h1>SECURITYBOT<span>WEIHNACHTS CONTROL CENTER</span></h1>
@@ -1063,56 +1123,86 @@ Alle dürfen diesen Command verwenden</label>
 </div>
 </section>
 
-<section class="card dashboard-card" id="dashboard">
+<section class="card dashboard-card">
 <div class="dashboard-head">
 <div><div class="kicker">🎄 PRIVATER BEREICH · OWNER</div>
 <h2>Willkommen zurück, {owner_name}!</h2>
-<p class="sub">Hier findest du die wichtigsten Bereiche deines SecurityBots an einem Ort.</p></div>
+<p class="sub">Dies ist deine Start-Übersicht. Nutze die Reiter oben, um zwischen den Bereichen zu wechseln.</p></div>
 <form method="post" action="/admin/logout">
 <input type="hidden" name="csrf" value="{csrf_token}">
 <button class="btn btn-red" type="submit">Abmelden</button></form>
 </div>
-
 <div class="stats">
-<div class="stat"><b>{total}</b><span>IP-Datensätze</span></div>
-<div class="stat"><b>{pend}</b><span>Offene Bot-Übergaben</span></div>
-<div class="stat"><b>{len(events)}</b><span>Ereignisse im Log</span></div>
+<div class="stat"><b>{len(page_visits)}</b><span>Öffentliche Seitenaufrufe</span></div>
+<div class="stat"><b>{len(visitor_summary)}</b><span>Erkannte Besucher</span></div>
+<div class="stat"><b>{len(admin_visits)}</b><span>Admin-Aufrufe</span></div>
 </div>
-
-<div class="dashboard-grid">
-<section class="panel" id="activity">
-<h2>📜 Letzte Aktivitäten</h2>
-<p class="perm-note">Ereignisse aus Verifizierung, Anmeldung und Sicherheit.</p>
-<div class="twrap">{logs_html}</div>
+<div class="overview-grid">
+<article class="overview-tile"><b>🎄 Seitenbesuche</b><p>Sieh, wie häufig die öffentliche Website besucht wurde, welche IPs zugeordnet sind und wann zuletzt ein Aufruf stattfand.</p></article>
+<article class="overview-tile"><b>📜 Aktivitäten</b><p>Alle erfassten Sicherheits-, Login- und Verifizierungsereignisse übersichtlich in einer eigenen Ansicht.</p></article>
+<article class="overview-tile"><b>🛡 Berechtigungen</b><p>Suche Slash-Commands und verwalte Benutzer-IDs, Rollen-IDs und den Zugriff für alle.</p></article>
+</div>
+<div class="notice">Besucher werden nur dann einem Discord-Konto zugeordnet, wenn ein gültiges Verifizierungs-Cookie vorhanden ist. Andernfalls erfolgt die Zusammenfassung nach IP-Adresse.</div>
+</section>
 </section>
 
-<section class="panel" id="visitors">
-<h2>🌍 Besucher & Netzwerk</h2>
-<p class="perm-note">Die letzten gespeicherten Besucher-Datensätze.</p>
-<div class="twrap">{visitors_html}</div>
+<section class="tab-panel" id="tab-visits" data-tab-panel="visits" hidden>
+<div class="tab-heading"><div><div class="kicker">🎄 BESUCHER-ANALYTIK</div>
+<h1>Seitenbesuche</h1><p>Öffentliche Website-Aufrufe und Zugriffe auf das geschützte Admin-Panel.</p></div>
+<span class="nav-pill"><i class="dot"></i> LIVE IM ARBEITSSPEICHER</span></div>
+<section class="data-panel">
+<h2>🌐 Öffentliche Website · Besucherhäufigkeit</h2>
+<p class="perm-note">Zusammengefasst nach Discord-Konto, wenn verifiziert; sonst nach IP-Adresse. „Aufrufe“ zählt die erfassten Seitenaufrufe.</p>
+<div class="twrap"><table class="data-table"><thead><tr>
+<th>Besucher</th><th>Discord-ID</th><th>Zuletzt erkannte IP</th><th>Aufrufe</th><th>Zuletzt gesehen (UTC)</th>
+</tr></thead><tbody>{visitor_summary_html}</tbody></table></div>
+</section>
+<section class="data-panel">
+<h2>🕘 Letzte öffentliche Seitenaufrufe</h2>
+<p class="perm-note">Die letzten 100 Aufrufe mit Seite, IP-Adresse und Zeitpunkt.</p>
+<div class="twrap"><table class="data-table"><thead><tr>
+<th>Besucher</th><th>Seite</th><th>IP-Adresse</th><th>Zeitpunkt (UTC)</th>
+</tr></thead><tbody>{recent_page_html}</tbody></table></div>
+</section>
+<section class="data-panel">
+<h2>🔐 Admin-Seitenaufrufe</h2>
+<p class="perm-note">Jeder erfolgreiche Aufruf des Admin-Dashboards wird mit Owner-Konto, Discord-ID, IP und Zeitpunkt protokolliert.</p>
+<div class="twrap"><table class="data-table"><thead><tr>
+<th>Admin</th><th>Discord-ID</th><th>IP-Adresse</th><th>Zeitpunkt (UTC)</th>
+</tr></thead><tbody>{admin_visit_html}</tbody></table></div>
+</section>
 </section>
 
-<section class="panel panel-wide" id="permissions">
-<div class="dashboard-head">
-<div><h2>🛡 Commands & Zugriffsrechte</h2>
-<p class="sub">Verwalte, welche Benutzer und Rollen die einzelnen Slash-Commands verwenden dürfen.</p></div>
-<span class="nav-pill"><i class="dot"></i> PERMISSION CENTER</span>
+<section class="tab-panel" id="tab-activity" data-tab-panel="activity" hidden>
+<div class="tab-heading"><div><div class="kicker">🛡 SICHERHEIT & SYSTEM</div>
+<h1>Aktivitäten</h1><p>Die letzten erfassten Ereignisse, jeweils mit Zeitpunkt und Details.</p></div></div>
+<section class="data-panel"><div class="activity-feed">{logs_html}</div></section>
+</section>
+
+<section class="tab-panel" id="tab-permissions" data-tab-panel="permissions" hidden>
+<div class="tab-heading"><div><div class="kicker">🛡 ACCESS CONTROL</div>
+<h1>Commands & Berechtigungen</h1><p>Verwalte gezielt, welche Benutzer und Rollen die Slash-Commands verwenden dürfen.</p></div></div>
+<section class="data-panel">
+<div class="dashboard-head"><div><h2>🔎 Befehl suchen & filtern</h2>
+<p class="perm-note">Suche nach Command-Namen, Bezeichnung, Beschreibung oder einer eingetragenen ID.</p></div>
+<span class="nav-pill"><i class="dot"></i> PERMISSION CENTER</span></div>
+<div class="perm-search-wrap">
+<label for="permission-search">Berechtigungen durchsuchen</label>
+<input class="perm-search" id="permission-search" type="search" placeholder="z. B. /ban, timeout, Benutzer-ID oder Rolle …" autocomplete="off">
+<p class="perm-search-hint">Die Liste wird während der Eingabe gefiltert.</p>
 </div>
-<div class="perm-note">Mehrere IDs kannst du durch Kommas trennen. Ist „Alle dürfen“ deaktiviert und sind keine IDs eingetragen, bleibt der Command für normale Mitglieder gesperrt. Deine Owner-Berechtigung bleibt davon unabhängig.</div>
 {api_status}
-<div class="perm-note" style="margin-top:10px">Die Berechtigungen liegen derzeit im Arbeitsspeicher des Webservers. Bei einem Neustart oder neuen Deploy werden sie zurückgesetzt; eine dauerhafte Speicherung ist noch nicht eingerichtet.</div>
+<div class="perm-note" style="margin-top:10px">Mehrere IDs kannst du durch Kommas trennen. Ist „Alle dürfen“ deaktiviert und sind keine IDs eingetragen, bleibt der Command für normale Mitglieder gesperrt. Deine Owner-Berechtigung bleibt davon unabhängig.</div>
+<div class="perm-note" style="margin-top:8px">Die Berechtigungen liegen derzeit im Arbeitsspeicher des Webservers. Bei einem Neustart oder neuen Deploy werden sie zurückgesetzt; eine dauerhafte Speicherung ist noch nicht eingerichtet.</div>
 <form method="post" action="/admin/permissions">
 <input type="hidden" name="csrf" value="{csrf_token}">
 <div class="perm-grid">{permissions_html}</div>
+<div class="perm-note" id="permission-no-results" hidden>Keine passenden Befehle gefunden.</div>
 <button class="btn btn-green" type="submit">💾 Änderungen speichern</button>
 </form>
 </section>
-</div>
-
-<div class="notice">IP-Standorte sind Näherungswerte. Daten dieser Website werden derzeit im Arbeitsspeicher gehalten und bei einem Neustart gelöscht.</div>
 </section>"""
     return page("Owner-Dashboard", body + TRACKER)
-
 
 @app.route("/admin/logout", methods=["POST"])
 @admin_required
