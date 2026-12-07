@@ -129,7 +129,7 @@ async def handle_log(request):
 
 async def main():
     app = web.Application()
-    app.router.add_get("/log", handle_log)
+    app.router.add_route("*", "/log", handle_log)
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", PORT).start()
