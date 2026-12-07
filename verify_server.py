@@ -616,7 +616,8 @@ def page(title, body):
       const query = search.value.trim().toLocaleLowerCase();
       let shown = 0;
       cards.forEach(card => {
-        const match = card.textContent.toLocaleLowerCase().includes(query);
+        const searchable = card.textContent + " " + Array.from(card.querySelectorAll("input")).map(input => input.value).join(" ");
+        const match = searchable.toLocaleLowerCase().includes(query);
         card.hidden = !match;
         if(match) shown++;
       });
@@ -1306,6 +1307,7 @@ def debug():
             "ADMIN_REDIRECT_URI": ADMIN_REDIRECT_URI,
             "aktive_states": len(results), "pending_verifications": len(pending_verifications),
             "ipdata_eintraege": len(IPDATA), "ereignisse": len(EVENTS),
+            "seitenbesuche": len(PAGE_VISITS), "admin_aufrufe": len(ADMIN_VISITS),
             "geo_cache": len(_geo_cache), "vpn_cache": len(_vpn_cache),
             "timestamp": int(time.time())})
 
@@ -1316,12 +1318,17 @@ def privacy():
 <div class="kicker">Datenschutz</div><h1>🎄 Hinweise zur Datenverarbeitung</h1>
 <p class="sub">Diese Website verarbeitet IP-Adresse, Browser-/Geräteinformationen,
 Sprache, Bildschirmauflösung, Zeitzone sowie – nach Discord-Verifizierung –
-Discord-Benutzerkennung und Kontonamen. Die IP-Adresse kann zur ungefähren
-Standortbestimmung an ipwho.is und zur VPN-/Proxy-Prüfung an proxycheck.io
-übermittelt werden. Bei aktivierter Protokollierung werden relevante Angaben
-zusätzlich an den konfigurierten Discord-Webhook gesendet.</p>
+Discord-Benutzerkennung und Kontonamen. Für die Besucherübersicht werden öffentliche
+Seitenaufrufe mit IP-Adresse und Zeitpunkt gezählt; nach erfolgreicher Verifizierung
+können Aufrufe einem Discord-Konto zugeordnet werden. Erfolgreiche Aufrufe des
+geschützten Admin-Dashboards werden zusätzlich mit Owner-Konto, IP-Adresse und
+Zeitpunkt protokolliert. Die IP-Adresse kann zur ungefähren Standortbestimmung an
+ipwho.is und zur VPN-/Proxy-Prüfung an proxycheck.io übermittelt werden. Bei
+aktivierter Protokollierung werden relevante Angaben zusätzlich an den
+konfigurierten Discord-Webhook gesendet.</p>
 <p class="sub">Die IP-basierte Standortbestimmung ist ungenau und zeigt keinen
-exakten Wohnort. Daten liegen hier im Arbeitsspeicher; Bot-Dateien und
+exakten Wohnort. Die lokalen Besuchs- und Admin-Aufzeichnungen liegen derzeit
+im Arbeitsspeicher und werden bei einem Neustart oder neuen Deploy gelöscht.
 Discord-Webhook-Nachrichten können unabhängig davon länger gespeichert werden.</p>
 <div class="candy"></div><a class="btn btn-green" href="/">Zurück</a>
 </section>""" + TRACKER)
