@@ -1,4 +1,4 @@
-import os, asyncio, datetime
+import os, asyncio, datetime, ipaddress
 import aiohttp
 from aiohttp import web
 from dotenv import load_dotenv
@@ -8,27 +8,66 @@ load_dotenv()
 WEBHOOK_URL = os.getenv("SITE_WEBHOOK_URL", "")
 PORT = int(os.getenv("PORT", "8123"))
 
+def client_ip_info(request):
+    # Render traffic passes through Cloudflare. CF-Connecting-IP is the
+    # single-value original visitor address; X-Forwarded-For is the fallback.
+    for header in ("CF-Connecting-IP", "CF-Connecting-IPv6"):
+        value = request.headers.get(header, "").strip()
+        try:
+            address = ipaddress.ip_address(value)
+            if address.is_global:
+                return str(address), header
+        except ValueError:
+            pass
+
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    for value in forwarded.split(","):
+        try:
+            address = ipaddress.ip_address(value.strip())
+            if address.is_global:
+                return str(address), "X-Forwarded-For"
+        except ValueError:
+            continue
+
+    try:
+        address = ipaddress.ip_address(request.remote or "")
+        if address.is_global:
+            return str(address), "REMOTE_ADDR"
+    except ValueError:
+        pass
+    return "Unbekannt", "nicht verfügbar"
+
+
 def client_ip(request):
-    fwd = request.headers.get("X-Forwarded-For", "")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.remote or "Unbekannt"
+    return client_ip_info(request)[0]
 
 async def get_geo(session, ip):
     try:
         async with session.get(
-            f"http://ip-api.com/json/{ip}?fields=status,country,regionName,city,isp,lat,lon",
+            f"https://ipwho.is/{ip}",
             timeout=aiohttp.ClientTimeout(total=5)
         ) as r:
             d = await r.json()
-            return d if d.get("status") == "success" else {}
-    except Exception:
+            if d.get("success") is not True:
+                return {}
+            conn = d.get("connection") or {}
+            return {
+                "country": d.get("country", "?"),
+                "regionName": d.get("region", "?"),
+                "city": d.get("city", "?"),
+                "isp": conn.get("isp", "?"),
+                "org": conn.get("org", "?"),
+                "lat": d.get("latitude"),
+                "lon": d.get("longitude"),
+            }
+    except Exception as e:
+        print(f"[LOGGER] Geo-Abfrage fehlgeschlagen: {type(e).__name__}")
         return {}
 
 async def handle_log(request):
     if not WEBHOOK_URL:
         return web.Response(text="kein Webhook konfiguriert", status=503)
-    ip = client_ip(request)
+    ip, ip_source = client_ip_info(request)
     q = request.query
 
     # 👤 Name / Discord-Name / ID (werden vom Tracker-Snippet mitgeschickt)
@@ -38,6 +77,7 @@ async def handle_log(request):
 
     fields = [
         {"name": "IP",          "value": f"`{ip}`", "inline": True},
+        {"name": "IP-Quelle",   "value": ip_source, "inline": True},
         {"name": "Land",        "value": "?", "inline": True},
         {"name": "Stadt",       "value": "?", "inline": True},
         {"name": "ISP",         "value": "?", "inline": True},
