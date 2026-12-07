@@ -2,7 +2,7 @@
 """Verify-Server – Weihnachts-Edition (rot/grün/weiß)
 Owner-Bereich (nur eigene Discord-ID), Log-Dashboard, Discord-Spiegelung,
 Permissions-Verwaltung für den Bot."""
-import base64, html, ipaddress, json, os, secrets, threading, time
+import base64, html, ipaddress, json, os, re, secrets, threading, time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from urllib.parse import urlencode, urlparse
@@ -25,6 +25,8 @@ ADMIN_DISCORD_ID = os.getenv("ADMIN_DISCORD_ID", "").strip()
 BOT_API_KEY = os.getenv("BOT_API_KEY", "").strip()
 SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
 SITE_WEBHOOK_URL = os.getenv("SITE_WEBHOOK_URL", "").strip()
+PROXYCHECK_API_KEY = os.getenv("PROXYCHECK_API_KEY", "").strip()
+MULLVAD_RELAY_URL = "https://api.mullvad.net/www/relays/all/"
 ANTIVPN_ENABLED = os.getenv("ANTIVPN_ENABLED", "1") == "1"
 TRUSTED_PROXY_HOPS = max(0, min(3, int(os.getenv("TRUSTED_PROXY_HOPS", "1"))))
 COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "1") == "1"
@@ -47,7 +49,7 @@ app.config.update(SECRET_KEY=SECRET_KEY, SESSION_COOKIE_NAME="xmas_admin_session
                   PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
                   MAX_CONTENT_LENGTH=16 * 1024)
 if TRUSTED_PROXY_HOPS:
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=TRUSTED_PROXY_HOPS,
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0,
                             x_proto=TRUSTED_PROXY_HOPS)
 
 tracker_signer = URLSafeTimedSerializer(SECRET_KEY, salt="discord-tracker-v1")
@@ -97,11 +99,59 @@ def _limit(v, n, d="?"):
     return str(v if v is not None else d)[:n]
 
 
-def _client_ip():
+def _valid_public_ip(value):
     try:
-        return str(ipaddress.ip_address(request.remote_addr or ""))
-    except ValueError:
-        return "Unbekannt"
+        parsed = ipaddress.ip_address(str(value).strip())
+        return str(parsed) if parsed.is_global else None
+    except (ValueError, TypeError):
+        return None
+
+
+def _client_ip():
+    # Render traffic passes through Cloudflare. Prefer its single-value visitor header.
+    for header in ("CF-Connecting-IP", "CF-Connecting-IPv6"):
+        candidate = _valid_public_ip(request.headers.get(header, ""))
+        if candidate:
+            return candidate
+
+    # Render documents X-Forwarded-For as the fallback source.
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    for value in forwarded.split(","):
+        candidate = _valid_public_ip(value)
+        if candidate:
+            return candidate
+
+    candidate = _valid_public_ip(request.remote_addr or "")
+    return candidate or "Unbekannt"
+
+
+_IP_TEXT_PATTERN = re.compile(
+    r"(?<![0-9A-Fa-f:.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9A-Fa-f:.])"
+    r"|(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Fa-f:])"
+)
+
+
+def _ip_reveal(value):
+    safe = html.escape(_limit(value, 64, "Unbekannt"))
+    if safe == "Unbekannt":
+        return safe
+    return (f'<span class="ip-reveal" tabindex="0" '
+            f'title="Mit der Maus darüberfahren oder antippen, um die IP anzuzeigen">{safe}</span>')
+
+
+def _blur_ip_text(value):
+    safe = html.escape(str(value or ""))
+
+    def replace_match(match):
+        candidate = match.group(0)
+        try:
+            ipaddress.ip_address(candidate)
+        except ValueError:
+            return candidate
+        return (f'<span class="ip-reveal" tabindex="0" '
+                f'title="Mit der Maus darüberfahren oder antippen, um die IP anzuzeigen">{candidate}</span>')
+
+    return _IP_TEXT_PATTERN.sub(replace_match, safe)
 
 
 def _discord_get(path, token):
@@ -130,7 +180,8 @@ def _geo_lookup(ip):
             conn = raw.get("connection") or {}
             tz = raw.get("timezone") or {}
             geo = {"country": raw.get("country", ""), "regionName": raw.get("region", ""),
-                   "city": raw.get("city", ""), "isp": conn.get("isp", ""),
+                   "city": raw.get("city", ""), "isp": conn.get("isp", ""), "org": conn.get("org", ""),
+                   "asn": conn.get("asn", ""),
                    "lat": raw.get("latitude"), "lon": raw.get("longitude"),
                    "timezone": tz.get("id", "")}
     except Exception as e:
@@ -140,31 +191,130 @@ def _geo_lookup(ip):
     return geo
 
 
-def is_vpn(ip):
-    if not ANTIVPN_ENABLED:
-        return False
-    try:
-        p = ipaddress.ip_address(ip)
-        if p.is_private or p.is_loopback or p.is_reserved:
-            return False
-    except ValueError:
-        return False
+_MULLVAD_CACHE = {"expires": 0.0, "ips": set()}
+MULLVAD_CACHE_TTL = 6 * 60 * 60
+VPN_PROVIDER_NAMES = (
+    "mullvad", "nordvpn", "protonvpn", "expressvpn", "surfshark",
+    "cyberghost", "private internet access", "windscribe", "ivpn",
+    "ovpn", "torguard", "hide.me", "purevpn", "ipvanish", "vyprvpn",
+    "tunnelbear", "airvpn", "perfect privacy", "strongvpn",
+    "hotspot shield", "privado vpn", "vpn unlimited", "astrill",
+)
+
+
+def _known_vpn_provider(*values):
+    text = " ".join(str(value or "") for value in values).lower()
+    for brand in VPN_PROVIDER_NAMES:
+        if brand in text:
+            return brand
+    return ""
+
+
+def _mullvad_relay_ips():
     now = time.time()
     with _lock:
-        c = _vpn_cache.get(ip)
-        if c and now - c[0] < VPN_TTL:
-            return c[1]
-    vpn = False
-    try:
-        node = requests.get(f"https://proxycheck.io/v2/{ip}?vpn=1&risk=1",
-                            timeout=5).json().get(ip, {})
-        vpn = isinstance(node, dict) and node.get("proxy") == "yes"
-    except Exception as e:
-        print(f"[ANTIVPN] {type(e).__name__}; fail-open")
-    with _lock:
-        _vpn_cache[ip] = (now, vpn)
-    return vpn
+        if now < _MULLVAD_CACHE["expires"]:
+            return _MULLVAD_CACHE["ips"]
 
+    found = set()
+    cache_for = MULLVAD_CACHE_TTL
+    try:
+        response = requests.get(MULLVAD_RELAY_URL, timeout=6,
+                                headers={"User-Agent": "SecurityBot-IP-Check/1.0"})
+        response.raise_for_status()
+        data = response.json()
+        if isinstance(data, dict):
+            data = data.get("relays") or data.get("servers") or []
+        if isinstance(data, list):
+            for relay in data:
+                if not isinstance(relay, dict) or relay.get("active") is False:
+                    continue
+                for key, value in relay.items():
+                    if not (key.startswith(("ipv4_", "ipv6_")) and "addr" in key):
+                        continue
+                    candidate = _valid_public_ip(value)
+                    if candidate:
+                        found.add(candidate)
+    except Exception as e:
+        cache_for = 300
+        print(f"[ANTIVPN] Mullvad-Relaisliste nicht erreichbar: {type(e).__name__}")
+
+    with _lock:
+        _MULLVAD_CACHE["ips"] = found
+        _MULLVAD_CACHE["expires"] = now + cache_for
+    return found
+
+
+def detect_vpn(ip):
+    """Returns detection details for known VPN/proxy/Tor exits, or None."""
+    if not ANTIVPN_ENABLED:
+        return None
+    public_ip = _valid_public_ip(ip)
+    if not public_ip:
+        return None
+
+    now = time.time()
+    with _lock:
+        cached = _vpn_cache.get(public_ip)
+        if cached and now - cached[0] < VPN_TTL:
+            return dict(cached[1]) if cached[1] else None
+
+    detection = None
+    try:
+        # Exact match against Mullvad's own published active relay inventory.
+        if public_ip in _mullvad_relay_ips():
+            detection = {"provider": "Mullvad VPN", "source": "Mullvad-Relaisliste",
+                         "category": "VPN"}
+
+        # ProxyCheck v3 returns anonymous-network detections and operator metadata.
+        if detection is None:
+            params = {"tag": "0"}  # Do not store positive IP queries in the provider dashboard.
+            if PROXYCHECK_API_KEY:
+                params["key"] = PROXYCHECK_API_KEY
+            response = requests.get(f"https://proxycheck.io/v3/{public_ip}",
+                                    params=params, timeout=7)
+            response.raise_for_status()
+            payload = response.json()
+            node = payload.get(public_ip) if isinstance(payload, dict) else None
+            if not isinstance(node, dict) and isinstance(payload, dict):
+                node = payload.get("data")
+            if isinstance(node, dict):
+                flags = node.get("detections") or {}
+                operator = node.get("operator") or {}
+                network = node.get("network") or {}
+                services = [str(x).lower() for x in (operator.get("services") or [])]
+                provider = (operator.get("name") or network.get("provider")
+                            or network.get("organisation") or "")
+                provider_match = _known_vpn_provider(provider)
+                detected_flags = [name for name in ("anonymous", "vpn", "proxy", "tor")
+                                  if flags.get(name) is True]
+                vpn_services = [name for name in services
+                                if "vpn" in name or "proxy" in name]
+                if detected_flags or vpn_services or provider_match:
+                    category = ", ".join(detected_flags or vpn_services) or "VPN-Anbieter"
+                    detection = {"provider": provider_match or provider or "VPN/Proxy-Dienst",
+                                 "source": "ProxyCheck", "category": category}
+
+        # Secondary ISP/organisation-name check catches providers explicitly named by the network.
+        if detection is None:
+            geo = _geo_lookup(public_ip)
+            provider_match = _known_vpn_provider(geo.get("isp"), geo.get("org"))
+            if provider_match:
+                detection = {"provider": provider_match, "source": "Netzbetreiber-Daten",
+                             "category": "VPN-Anbieter"}
+
+    except Exception as e:
+        # Do not lock out every visitor if a detection provider is temporarily unavailable.
+        print(f"[ANTIVPN] Prüfdienst nicht erreichbar; fail-open: {type(e).__name__}")
+
+    with _lock:
+        _vpn_cache[public_ip] = (time.time(), detection)
+    return dict(detection) if detection else None
+
+
+def is_vpn(ip):
+    """Compatibility helper for any existing callers."""
+    return detect_vpn(ip) is not None
 
 def _signed_identity(token):
     if not token:
@@ -392,6 +542,13 @@ body:before{
 .site-links{display:flex;align-items:center;justify-content:center;gap:clamp(12px,2.2vw,34px);flex:1}
 .site-links a{color:#c6cec3;text-decoration:none;font-size:13px;font-weight:750;transition:color .18s}
 .site-links a:hover{color:#f1ce7b}
+.ip-reveal{display:inline-block;filter:blur(4px);transition:filter .18s ease;cursor:help;user-select:none;white-space:nowrap}
+.ip-reveal:hover,.ip-reveal:focus{filter:blur(0);user-select:text;outline:1px dashed rgba(231,189,105,.45);outline-offset:3px}
+.vpn-block-card{max-width:760px;margin:6vh auto;border-color:rgba(255,87,97,.42);background:linear-gradient(145deg,rgba(49,17,23,.96),rgba(17,12,17,.98));text-align:center}
+.vpn-emblem{width:88px;height:88px;margin:0 auto 22px;display:grid;place-items:center;border-radius:26px;background:rgba(218,52,67,.16);border:1px solid rgba(255,103,112,.5);color:#ff737c;font-size:42px;box-shadow:0 0 34px rgba(220,57,72,.19)}
+.vpn-title{color:#ff737c;font-size:clamp(2rem,5vw,3.3rem);letter-spacing:.05em;text-shadow:0 0 24px rgba(255,80,92,.2)}
+.vpn-message{max-width:600px;margin:14px auto 22px;color:#e3d1d0;line-height:1.75}
+.vpn-provider{display:inline-flex;margin:0 auto 16px;padding:8px 13px;border-radius:99px;background:rgba(255,95,104,.09);border:1px solid rgba(255,95,104,.27);color:#ffb5b8;font-size:12px;font-weight:800}
 .site-links .tab-link{
  border:0;background:transparent;color:#c6cec3;padding:11px 13px;border-radius:12px;
  font:inherit;font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer;
@@ -704,6 +861,23 @@ def error_page(title, message, status=400):
 </section>""" + TRACKER), status)
 
 
+
+def vpn_block_page(detection=None):
+    detection = detection or {}
+    provider = html.escape(str(detection.get("provider") or "VPN / Proxy"))
+    return (page("VPN erkannt", f"""<section class="card vpn-block-card">
+<div class="vpn-emblem">🛡</div>
+<div class="kicker" style="color:#ff9aa0">SICHERHEITSPRÜFUNG · DISCORD</div>
+<h1 class="vpn-title">VPN ERKANNT</h1>
+<p class="vpn-message">Unsere Sicherheitsprüfung hat eine VPN-, Proxy- oder Tor-Verbindung erkannt. Bitte schalte deinen VPN-Dienst aus und starte die Verifizierung anschließend erneut.</p>
+<div class="vpn-provider">Erkannt: {provider}</div>
+<p class="sub" style="margin:8px auto 20px">Falls du kein VPN verwendest, deaktiviere testweise Proxy-Erweiterungen oder andere Anonymisierungsdienste. Bei einem Fehlalarm wende dich bitte an den Server-Owner.</p>
+<a class="btn btn-red" href="https://discord.com/channels/{html.escape(GUILD_ID)}">Zurück zu Discord und erneut versuchen</a>
+<div class="notice">Die Prüfung erfolgt anhand der erkannten Verbindungs-IP und aktueller VPN-/Proxy-Datenbanken.</div>
+</section>""" + TRACKER), 403)
+
+
+
 def admin_required(fn):
     @wraps(fn)
     def wrapped(*a, **kw):
@@ -759,11 +933,16 @@ def callback():
         return error_page("Server nicht konfiguriert", "OAuth-Konfiguration fehlt.", 503)
 
     ip = _client_ip()
-    if is_vpn(ip):
+    vpn_detection = detect_vpn(ip)
+    if vpn_detection:
         with _lock:
-            results[state] = {"status": "error", "reason": "vpn_detected"}
-        _record_event("vpn", "🚫 VPN blockiert", f"IP `{ip}` nutzt VPN/Proxy – Verifizierung abgelehnt.", 0xE74C3C)
-        return error_page("VPN / Proxy erkannt", "Bitte deaktiviere VPN oder Proxy und versuche es erneut.")
+            results[state] = {"status": "error", "reason": "vpn_detected",
+                              "provider": vpn_detection.get("provider", "")}
+        _record_event("vpn", "🚫 VPN ERKANNT",
+                      f"IP {ip} wurde als {vpn_detection.get('provider', 'VPN/Proxy')} erkannt "
+                      f"(Quelle: {vpn_detection.get('source', 'unbekannt')}). Verifizierung abgelehnt.",
+                      0xE74C3C)
+        return vpn_block_page(vpn_detection)
 
     try:
         tr = requests.post("https://discord.com/api/oauth2/token", data={
@@ -1062,7 +1241,7 @@ def admin_dashboard():
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td><strong>{}</strong></td><td>{} UTC</td></tr>".format(
                     html.escape(v["name"]),
                     html.escape(v["uid"] or "—"),
-                    html.escape(v["ip"]),
+                    _ip_reveal(v["ip"]),
                     v["count"],
                     html.escape(v["last"][:19].replace("T", " ")),
                 )
@@ -1077,7 +1256,7 @@ def admin_dashboard():
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{} UTC</td></tr>".format(
                     html.escape(v.get("name") or "Nicht verifiziert"),
                     html.escape(v.get("page") or "/"),
-                    html.escape(v.get("ip") or "Unbekannt"),
+                    _ip_reveal(v.get("ip") or "Unbekannt"),
                     html.escape(v.get("at", "")[:19].replace("T", " ")),
                 )
             )
@@ -1091,7 +1270,7 @@ def admin_dashboard():
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{} UTC</td></tr>".format(
                     html.escape(v["name"]),
                     html.escape(v["uid"]),
-                    html.escape(v["ip"]),
+                    _ip_reveal(v["ip"]),
                     html.escape(v["at"][:19].replace("T", " ")),
                 )
             )
@@ -1126,7 +1305,7 @@ Alle dürfen diesen Command verwenden</label>
         f'<article class="log-line{" warn" if e["kind"] in ("vpn", "login") else ""}">'
         f'<div class="log-meta">{html.escape(e["at"][:19].replace("T", " "))} UTC</div>'
         f'<strong>{html.escape(e["title"])}</strong>'
-        f'<p>{html.escape(e["description"])}</p></article>'
+        f'<p>{_blur_ip_text(e["description"])}</p></article>'
         for e in events
     ) or '<div class="log-line">Noch keine Ereignisse vorhanden.</div>'
 
@@ -1362,8 +1541,10 @@ def debug():
             "env_gesetzt": {"CLIENT_ID": bool(CLIENT_ID), "CLIENT_SECRET": bool(CLIENT_SECRET),
                             "GUILD_ID": bool(GUILD_ID), "ADMIN_DISCORD_ID": bool(ADMIN_DISCORD_ID),
                             "BOT_API_KEY": bool(BOT_API_KEY), "SITE_WEBHOOK_URL": bool(SITE_WEBHOOK_URL),
-                            "ANTIVPN_ENABLED": ANTIVPN_ENABLED},
+                            "ANTIVPN_ENABLED": ANTIVPN_ENABLED, "PROXYCHECK_API_KEY": bool(PROXYCHECK_API_KEY)},
             "PUBLIC_URL": PUBLIC_URL, "REDIRECT_URI": REDIRECT_URI,
+            "client_ip": _client_ip(),
+            "client_ip_source": ("CF-Connecting-IP" if request.headers.get("CF-Connecting-IP") else "CF-Connecting-IPv6" if request.headers.get("CF-Connecting-IPv6") else "X-Forwarded-For" if request.headers.get("X-Forwarded-For") else "REMOTE_ADDR"),
             "ADMIN_REDIRECT_URI": ADMIN_REDIRECT_URI,
             "aktive_states": len(results), "pending_verifications": len(pending_verifications),
             "ipdata_eintraege": len(IPDATA), "ereignisse": len(EVENTS),
@@ -1382,10 +1563,11 @@ Discord-Benutzerkennung und Kontonamen. Für die Besucherübersicht werden öffe
 Seitenaufrufe mit IP-Adresse und Zeitpunkt gezählt; nach erfolgreicher Verifizierung
 können Aufrufe einem Discord-Konto zugeordnet werden. Erfolgreiche Aufrufe des
 geschützten Admin-Dashboards werden zusätzlich mit Owner-Konto, IP-Adresse und
-Zeitpunkt protokolliert. Die IP-Adresse kann zur ungefähren Standortbestimmung an
-ipwho.is und zur VPN-/Proxy-Prüfung an proxycheck.io übermittelt werden. Bei
-aktivierter Protokollierung werden relevante Angaben zusätzlich an den
-konfigurierten Discord-Webhook gesendet.</p>
+Zeitpunkt protokolliert. Bei der Verifizierung wird die Verbindungs-IP gegen
+VPN-/Proxy-Datenbanken und die veröffentlichte Mullvad-Relaisliste geprüft.
+Für ungefähre Standortdaten kann die IP an ipwho.is und zur VPN-/Proxy-Prüfung
+an proxycheck.io übermittelt werden. Bei aktivierter Protokollierung werden
+relevante Angaben zusätzlich an den konfigurierten Discord-Webhook gesendet.</p>
 <p class="sub">Die IP-basierte Standortbestimmung ist ungenau und zeigt keinen
 exakten Wohnort. Die lokalen Besuchs- und Admin-Aufzeichnungen liegen derzeit
 im Arbeitsspeicher und werden bei einem Neustart oder neuen Deploy gelöscht.
